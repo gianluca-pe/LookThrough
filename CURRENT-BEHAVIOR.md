@@ -28,6 +28,12 @@ FX and cash retain explicit confirmation/audit behavior. Source value changes al
 are not measured investment returns. Frozen snapshots/comparisons are audit records,
 not editable holdings or sources for subsequent portfolio facts.
 
+When rolling over a fixed deposit, the renewal form starts with the maturing
+deposit’s name and bank reference. Both are editable. The renewed term gets its
+own position and inherits the deposit’s FIRE bucket, including an unset bucket.
+The confirmed principal funds the renewed term and confirmed interest goes to the
+selected cash account.
+
 ## Exact quantities and storage
 
 All financial services use Decimal. Source columns use checked signed 64-bit scaled

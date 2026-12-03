@@ -75,6 +75,7 @@ def _records(app: Flask) -> tuple[int, int, int]:
         db.session.flush()
         instrument = Instrument(
             portfolio_id=portfolio.id, name="FD_USD_203",
+            ticker_or_isin="TERM-203",
             instrument_type="fixed_deposit", valuation_currency_code="USD",
             is_active=True,
         )
@@ -151,6 +152,22 @@ def test_disposition_form_rejects_not_yet_due_deposit(
 
 
 # --- Preview card ---
+
+def test_rollover_starts_with_existing_identity_and_keeps_user_edits_on_error(
+    client: FlaskClient, app: Flask
+) -> None:
+    registration_id, cash_id, _ = _records(app)
+    page = client.get(
+        f"/positions/{registration_id}/fixed-deposit/disposition?as_of=2026-08-28"
+    ).get_data(as_text=True)
+    assert re.search(r'<input[^>]*id="successor_instrument_name"[^>]*value="FD_USD_203"', page)
+    assert re.search(r'<input[^>]*id="successor_reference"[^>]*value="TERM-203"', page)
+
+    page = _preview(client, registration_id, cash_id, disposition_type="rollover",
+                    successor_instrument_name="Renewed deposit", successor_reference="")
+    assert 'href="#successor_maturity_date"' in page
+    assert re.search(r'<input[^>]*id="successor_instrument_name"[^>]*value="Renewed deposit"', page)
+    assert re.search(r'<input[^>]*id="successor_reference"[^>]*value=""', page)
 
 def test_preview_return_to_cash_names_outcome_and_destination(
     client: FlaskClient, app: Flask

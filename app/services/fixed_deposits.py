@@ -452,6 +452,7 @@ def post_maturity_disposition(
                 portfolio_id=command.portfolio_id,
                 name=preview.successor_instrument_name,
                 ticker_or_isin=(command.successor_reference or "").strip() or None,
+                fire_bucket_code=registration.instrument.fire_bucket_code,
                 instrument_type="fixed_deposit",
                 valuation_currency_code=terms.currency_code,
                 is_active=True,

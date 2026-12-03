@@ -259,6 +259,8 @@ def disposition(registration_id: int) -> str:
             and terms.expected_maturity_proceeds_amount >= principal
             else Decimal("0")
         )
+        form.successor_instrument_name.data = registration.instrument.name
+        form.successor_reference.data = registration.instrument.ticker_or_isin
         form.successor_maturity_action.data = "undecided"
 
     preview = None

@@ -193,6 +193,7 @@ def test_rollover_creates_successor_and_only_interest_reaches_cash(
 ) -> None:
     with app.app_context():
         portfolio, registration, cash_account = _records()
+        registration.instrument.fire_bucket_code = "bridge"
         command = _command(
             portfolio,
             registration,
@@ -223,6 +224,7 @@ def test_rollover_creates_successor_and_only_interest_reaches_cash(
         assert registration.closing_date == MATURITY
         assert successor.instrument.name == "FD_USD_207"
         assert successor.instrument.ticker_or_isin == "207"
+        assert successor.instrument.fire_bucket_code == "bridge"
         assert observation.native_value_amount == Decimal("85000")
         assert successor_terms.expected_maturity_proceeds_amount == Decimal("85650")
         assert resolve_cash(portfolio.id, cash_account.id, "USD", AS_OF).amount == Decimal("714.66")
