@@ -188,6 +188,7 @@ def test_v7_migration_and_backup_compatibility(unmigrated_app):
         old = json.loads(export_backup())
         old["version"] = 7
         old["tables"].pop("decimal_conversions", None)
+        old["tables"].pop("monte_carlo_snapshots")
         for row in old['tables']['retirement_plans']:
             for key in ('planning_mode','annual_savings_amount','legacy_value_basis'):
                 row.pop(key)

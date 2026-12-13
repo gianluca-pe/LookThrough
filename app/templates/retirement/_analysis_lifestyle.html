@@ -1,0 +1,36 @@
+{% from 'retirement/_analysis_components.html' import figure %}
+{% if not p.flexible_amount %}
+<section class="card"><h2>Core only</h2><p>The Flexible target was zero. There was no discretionary budget to reduce or restore.</p><a href="{{ link('risk') }}">Explore Core shortfalls →</a></section>
+{% else %}
+<section class="card">
+<h2>How much of the Flexible budget was paid?</h2>
+<p>Lifetime target <strong>USD {{ strategies[0].desired|money_amount }}</strong> over {{ p.final_age_years-p.withdrawal_start_age_years }} years. Averages include every path, in purchasing power at the portfolio date.</p>
+<div class="table-wrap"><table class="data">
+<thead><tr><th scope="col">Strategy</th>{% for title in ['Annual average','Lifetime paid','Forgone','Share paid'] %}<th class="num" scope="col">{{ title }}</th>{% endfor %}</tr></thead>
+<tbody>{% for s in strategies %}<tr><th scope="row">{{ s.label }}</th>
+{% for key in ['annual_paid','lifetime_paid','forgone'] %}<td class="num">{{ s[key]|money_amount }}</td>{% endfor %}
+<td class="num"><strong>{{ s.share|percentage_amount }}%</strong></td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="hint">Forgone spending includes voluntary reductions and payments that could not be funded. Core only sets Flexible to zero throughout.</p>
+</section>
+{% if result.resilience %}
+{% set adaptive=strategies[1] %}
+{% set m=result.resilience.mixes[mix] %}
+{% set rows=[] %}
+{% for age,counts in m.annual.items() %}
+{% set _=rows.append([age,counts[100],counts[75],counts[50],counts[25],counts[0]]) %}
+{% endfor %}
+{{ figure('When did the budget change?', 'stack', 'Paths', 'Age at review', ['100%','75%','50%','25%','0%'],rows,'Each colour shows how many paths selected that share of Flexible at the annual review. A reduced budget may still go unpaid.') }}
+<section class="card"><h2>How disruptive were the cuts?</h2>
+<div class="retirement-facts">
+<div><span>First cut</span><strong>{{ 'Age ' ~ adaptive.first_cut|money_amount(none) if adaptive.first_cut is not none else '—' }}</strong><small>Median among affected paths</small></div>
+<div><span>Full budget</span><strong>{{ adaptive.years_full|money_amount(1) }} years</strong><small>Average across all paths</small></div>
+<div><span>Suspended</span><strong>{{ adaptive.years_suspended|money_amount(1) }} years</strong><small>Average across all paths</small></div>
+<div><span>First recovery</span><strong>{{ adaptive.recovery|money_amount(none) ~ ' years' if adaptive.recovery is not none else '—' }}</strong><small>Median time to full among recoveries</small></div>
+</div>
+<p>In {{ m.cut.count }} paths the policy cut the budget at least once. {% if m.restored %}Of those, {{ m.restored.count }} returned to full spending and {{ adaptive.relapses }} later cut again.{% endif %}</p>
+<a href="{{ link('paths',strategy=1) }}">Inspect a single retirement →</a>
+</section>
+{% else %}
+<p>This run used fixed spending. Choose a resilience priority before running a new experiment to see cuts and recoveries.</p>
+{% endif %}{% endif %}

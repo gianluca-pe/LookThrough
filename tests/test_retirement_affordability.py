@@ -223,6 +223,7 @@ def test_v8_backup_retains_nominal_goal(app):
         pid=portfolio.id
         data=json.loads(export_backup());data['version']=8
         data['tables'].pop('decimal_conversions', None)
+        data["tables"].pop("monte_carlo_snapshots")
         data['tables'].pop('fx_reference_sets')
         for row in data['tables']['retirement_plans']:
             for key in ('planning_mode','legacy_value_basis','annual_savings_amount'): row.pop(key)

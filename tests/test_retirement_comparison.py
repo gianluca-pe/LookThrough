@@ -162,6 +162,7 @@ def test_v6_backup_preserves_rules_and_v7_roundtrip_preserves_full_budget(app):
         old = json.loads(export_backup())
         old["version"] = 6
         old["tables"].pop("decimal_conversions", None)
+        old["tables"].pop("monte_carlo_snapshots")
         old["tables"].pop("retirement_scenarios")
         old["tables"].pop("fx_reference_sets")
         for row in old["tables"]["retirement_plans"]:

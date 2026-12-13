@@ -202,6 +202,7 @@ class Resilience:
         self.full[0] += fixed_funded
         self.full[1] += not longest and fixed_funded
         self.full[2] += not self.target and fixed_funded
+        return runs
 
     def summary(self):
         cut = len(self.streaks)

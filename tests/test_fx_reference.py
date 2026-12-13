@@ -206,7 +206,7 @@ def test_reference_sets_backup_roundtrip_and_version9_compatibility(app,configur
         first=seed_set()
         seed_set({"EUR":"1","USD":"1.22"},day=DAY)
         backup=export_backup()
-        assert json.loads(backup)["version"] == 11
+        assert json.loads(backup)["version"] == 12
         validated=validate_backup(backup)
         restore_backup(validated)
         assert db.session.scalar(select(func.count()).select_from(FxReferenceSet)) == 2
@@ -214,6 +214,7 @@ def test_reference_sets_backup_roundtrip_and_version9_compatibility(app,configur
         legacy=json.loads(backup)
         legacy["version"]=9
         legacy["tables"].pop("decimal_conversions", None)
+        legacy["tables"].pop("monte_carlo_snapshots")
         legacy["tables"].pop("fx_reference_sets")
         restore_backup(validate_backup(json.dumps(legacy).encode()))
         assert fx.state_id() == 0

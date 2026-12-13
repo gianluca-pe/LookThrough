@@ -22,9 +22,9 @@ from app.services.classification import ClassificationValidationError, validate_
 
 
 BACKUP_FORMAT = "lookthrough-local-backup"
-BACKUP_VERSION = 11
+BACKUP_VERSION = 12
 SUPPORTED_BACKUP_VERSIONS = set(range(1, BACKUP_VERSION + 1))
-MAX_BACKUP_BYTES = 20 * 1024 * 1024
+MAX_BACKUP_BYTES = 256 * 1024 * 1024
 TABLE_ORDER = (
     "portfolios",
     "allocation_targets",
@@ -48,8 +48,10 @@ TABLE_ORDER = (
     "fx_reference_sets",
     "relationship_rules",
     "decimal_conversions",
+    "monte_carlo_snapshots",
 )
-TABLE_ORDER_V10 = tuple(name for name in TABLE_ORDER if name != "decimal_conversions")
+TABLE_ORDER_V11 = tuple(name for name in TABLE_ORDER if name != "monte_carlo_snapshots")
+TABLE_ORDER_V10 = tuple(name for name in TABLE_ORDER_V11 if name != "decimal_conversions")
 TABLE_ORDER_V9 = tuple(name for name in TABLE_ORDER_V10 if name != "fx_reference_sets")
 TABLE_ORDER_V7 = tuple(name for name in TABLE_ORDER_V9 if name != "retirement_scenarios")
 TABLE_ORDER_V5 = tuple(name for name in TABLE_ORDER_V7 if name not in {"retirement_plans", "retirement_income"})
@@ -117,7 +119,7 @@ def validate_backup(blob: bytes) -> ValidatedBackup:
     if not blob:
         raise BackupValidationError("Choose a non-empty LookThrough backup file.")
     if len(blob) > MAX_BACKUP_BYTES:
-        raise BackupValidationError("The backup is larger than the 20 MB local limit.")
+        raise BackupValidationError("The backup is larger than the 256 MiB local limit.")
     try:
         payload = json.loads(blob.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -158,6 +160,8 @@ def validate_backup(blob: bytes) -> ValidatedBackup:
         expected_table_order = TABLE_ORDER_V9
     elif source_version == 10:
         expected_table_order = TABLE_ORDER_V10
+    elif source_version == 11:
+        expected_table_order = TABLE_ORDER_V11
     else:
         expected_table_order = TABLE_ORDER
     if set(raw_tables) != set(expected_table_order):
@@ -228,8 +232,11 @@ def validate_backup(blob: bytes) -> ValidatedBackup:
                 raise BackupValidationError("Retirement income values must use canonical source formats.")
     except PlanValidationError as error:
         raise BackupValidationError(f"Invalid retirement plan: {error}") from error
+    from app.services.monte_carlo_archive import validate_archive
     from app.services.retirement_scenarios import validate_scenario_record
     try:
+        for row in decoded["monte_carlo_snapshots"]:
+            validate_archive(row)
         for row in decoded["retirement_scenarios"]:
             validate_scenario_record(row)
     except ValueError as error:

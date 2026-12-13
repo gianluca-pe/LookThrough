@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ views[view] }} · Monte Carlo{% endblock %}
+{% block heading %}{{ item.name if item else 'Monte Carlo analysis' }}{% endblock %}
+{% block scripts %}
+<script src="{{ static_url('js/vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ static_url('js/monte_carlo.js') }}" defer></script>
+<script src="{{ static_url('js/analysis.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<div class="retirement-workspace mc-workspace" id="mc-results">
+<nav class="analysis-links" aria-label="Retirement">
+<a href="{{ url_for('retirement.index', review=review_token) }}">← Retirement planner</a>
+<a href="{{ url_for('monte_carlo.library') }}">Saved analyses</a>
+{% if item %}<a class="btn" href="{{ url_for('monte_carlo.edit',key=item.id) }}">Manage slot {{ item.slot }}</a>
+{% else %}<a class="btn" id="mc-report-link" href="{{ url_for('monte_carlo.details',run=run_token) }}" target="_blank" rel="noopener">Print &amp; source details ↗</a>
+<a class="btn btn-primary" id="mc-save" href="{{ link('save') }}">Save snapshot</a>{% endif %}
+</nav>
+<div class="mc-banner">
+<div class="mc-kicker">{{ 'Slot %02d'|format(item.slot) ~ ' · Saved ' ~ item.created_at.strftime('%d %b %Y') if item else 'Unsaved run' }} · Portfolio {{ basis.as_of_date|display_date }} · {{ result.path_count|money_amount(0) }} paired paths</div>
+<div class="retirement-facts">
+<div><span>Starting capital</span><strong>USD {{ experiment.starting_capital|money_amount }}</strong></div>
+<div><span>Core / year</span><strong>{{ p.core_amount|money_amount }}</strong></div>
+<div><span>Flexible / year</span><strong>{{ p.flexible_amount|money_amount }}</strong></div>
+<div><span>Retirement</span><strong>Age {{ p.withdrawal_start_age_years }}–{{ p.final_age_years }}</strong></div>
+</div>
+<div>{{ result.resilience.label if result.resilience else 'Fixed spending only' }} · Final goal USD {{ result.legacy_real|money_amount }} · All targets in {{ basis.as_of_date|display_date }} USD</div>
+</div>
+{% if item and item.notes %}<p class="mc-note">{{ item.notes }}</p>{% endif %}
+{% if basis.status == 'stale' %}<p class="notice">Some values or FX rates were stale at the time of this run. See Assumptions.</p>{% endif %}
+{% if setup %}
+<details class="mc-rerun"><summary>Change the experiment and run again</summary>
+{% with form=setup.form, allocation_feedback=setup.allocation_feedback, path_count=result.path_count %}
+{% include 'retirement/_mc_setup.html' %}
+{% endwith %}</details>
+{% endif %}
+<nav class="mc-tabs" aria-label="Analysis sections">
+{% for key,label in views.items() %}<a href="{{ link(key) }}" data-view="{{ key }}" {% if key==view %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if view not in ('overview','assumptions') %}
+<div class="mc-controls">
+<nav aria-label="Allocation">{% for a in result.allocations %}<a href="{{ link(view,mix=loop.index0) }}" {% if loop.index0==mix %}aria-current="true"{% endif %}>{{ a.label }}</a>{% endfor %}</nav>
+{% if view in ('risk','capital') and strategies|length > 1 %}
+<nav aria-label="Spending strategy">{% for s in strategies %}<a href="{{ link(view,strategy=loop.index0) }}" {% if loop.index0==strategy %}aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>
+{% endif %}
+{% if view=='capital' %}<nav aria-label="Purchasing power">{% for key,label in [('real','Today’s USD'),('nominal','Nominal')] %}<a href="{{ link(view,money=key) }}" {% if key==money_basis %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+</div>
+{% endif %}
+{% include 'retirement/_analysis_' ~ view ~ '.html' %}
+<p class="hint">Results describe simulated paths under the recorded assumptions. They do not guarantee future outcomes. Exploring a run leaves your plan and portfolio unchanged.</p>
+</div>
+{% endblock %}

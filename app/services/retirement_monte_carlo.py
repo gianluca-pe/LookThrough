@@ -12,7 +12,8 @@ from app.services.retirement import (
     ROLE_RETURN_FIELDS, _distribute, _pool_total, _role_values, run_generated_projection,
 )
 from app.services.retirement_plans import anniversary, plan_details, tier_amounts
-from app.services.retirement_resilience import LEVELS, PRIORITIES, POLICY_VERSION, Resilience
+from app.services.monte_carlo_analysis import Distribution, pack_path, percentile as _percentile
+from app.services.retirement_resilience import STRATEGIES, LEVELS, PRIORITIES, POLICY_VERSION, Resilience
 
 ROLES = tuple(ROLE_RETURN_FIELDS)
 ZERO = Decimal("0")
@@ -172,13 +173,6 @@ def return_path(growth, horizon, path_number, *, volatilities=None):
         return tuple(rows)
 
 
-def _percentile(sorted_values, fraction):
-    position = Decimal(len(sorted_values) - 1) * fraction
-    lower = int(position)
-    remainder = position - lower
-    return sorted_values[lower] if remainder == 0 else sorted_values[lower] + remainder * (sorted_values[lower+1] - sorted_values[lower])
-
-
 def compare_allocations(experiment, alternative_percentages, *, path_count=PATH_COUNT):
     for update in comparison_steps(experiment, alternative_percentages, path_count=path_count):
         if 'result' in update:
@@ -186,7 +180,7 @@ def compare_allocations(experiment, alternative_percentages, *, path_count=PATH_
 
 
 def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COUNT):
-    """Only compact yearly balances retained; the inspector replays one actual path."""
+    """Collect exact annual histories alongside the paired summary."""
     with localcontext(CONTEXT):
         if not isinstance(path_count, int) or path_count < 1:
             raise MonteCarloValidationError("A run needs a positive path count.")
@@ -201,13 +195,16 @@ def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COU
             studies = [Resilience(experiment, weights[0])]
             if alternative != weights[0]:
                 studies.append(Resilience(experiment, alternative))
-        samples = [[[] for _ in range(horizon)] for _ in weights]
+        labels = STRATEGIES if studies else STRATEGIES[:1]
+        distributions = [[Distribution(basis, label) for label in labels] for _ in range(1 if weights[0] == weights[1] else 2)]
+        histories = []
         counts = [dict(lifestyle=0, core_shortfall=0, lifestyle_and_goal=0) for _ in weights]
         initial_mixes = []
         yield {'completed': 0, 'total': path_count}
         for number in range(1, path_count + 1):
             returns = return_path(basis["role_returns"], horizon, number)
             paired = []
+            histories_for_path = []
             for index, mix in enumerate(weights):
                 projection = paired[0] if index == 1 and mix == weights[0] else run_generated_projection(basis, returns, mix, compact=number != 1)
                 paired.append(projection)
@@ -217,26 +214,30 @@ def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COU
                 core_gap = any(row["core_shortfall_amount"] > 0 for row in rows)
                 funded = not core_gap and not any(row["flexible_resource_shortfall_amount"] > 0 for row in rows) and rows[-1]["opening_obligation_remaining_amount"] == 0
                 counts[index]["lifestyle"] += int(funded)
-                if index < len(studies):
-                    studies[index].record(returns, projection, funded)
+                if index < len(distributions):
+                    runs = studies[index].record(returns, projection, funded) if studies else (projection,)
+                    observations = [collector.record(run, number) for collector, run in zip(distributions[index], runs)]
+                    if len(runs) > 1 and core_gap and not any(r[1] for r in observations[1]):
+                        distributions[index][1].examples.setdefault('Fixed missed Core, adaptive covered it', number)
+                    histories_for_path.append(observations)
                 counts[index]["core_shortfall"] += int(core_gap)
                 counts[index]["lifestyle_and_goal"] += int(funded and projection["final_value_amount"] >= basis["legacy_target_reporting_amount"])
-                for elapsed, row in enumerate(rows):
-                    samples[index][elapsed].append(row["ending_value_amount"])
+            histories.append(pack_path(returns, [histories_for_path[0], histories_for_path[-1]]))
             if number % 25 == 0 or number == path_count:
                 yield {'completed': number, 'total': path_count}
+        analysis = [[collector.summary() for collector in group] for group in distributions]
+        if studies:
+            for group in analysis:
+                group[1]['annual_difference'] = group[1]['annual_paid'] - group[0]['annual_paid']
+        if len(analysis) == 1:
+            analysis.append(analysis[0])
         results = []
         for index, label in enumerate(("Current model mix", "Alternative mix")):
-            rows = []
-            for elapsed, values in enumerate(samples[index]):
-                values.sort()
-                factor = (1 + plan.core_inflation_decimal) ** (elapsed + 1)
-                nominal = {name: _percentile(values, q) for name, q in (("p10", Decimal(".1")), ("median", Decimal(".5")), ("p90", Decimal(".9")))}
-                rows.append({"ending_age": plan.current_age_years + elapsed + 1,
-                             "nominal": nominal, "real": {name: value / factor for name, value in nominal.items()}})
+            rows = analysis[index][0]['capital']
             results.append({"label": label, "weights": weights[index], "rows": rows, "initial_rebalance": initial_mixes[index],
                             "outcomes": {key: {"count": count, "percent": (Decimal(count) * 100 / path_count).quantize(ONE)} for key, count in counts[index].items()}})
-        result = {"allocations": results, "path_count": path_count, "model_version": MODEL_VERSION, "seed": SEED,
+        result = {"allocations": results, "analysis": analysis, "histories": histories,
+                  "draw_version": DRAW_VERSION, "correlation": Decimal(".35"), "path_count": path_count, "model_version": MODEL_VERSION, "seed": SEED,
                   "legacy_real": plan.terminal_legacy_target_amount, "legacy_nominal": basis["legacy_target_reporting_amount"]}
         if studies:
             mixes = [study.summary() for study in studies]

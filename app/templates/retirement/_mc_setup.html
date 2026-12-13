@@ -1,0 +1,21 @@
+{% from '_macros.html' import error_summary, wt_field, first_error %}
+<section class="card"><h2>Compare allocations</h2>
+<p>Both mixes rebalance annually within available capital. The current target uses your starting assets, with cash and FDs modelled as Liquidity.</p>
+{% if experiment.adjustments %}<p class="notice">FD risk adjustment: {% for fd in experiment.adjustments %}{{ fd.source_name }} (USD {{ fd.amount|money_amount }}){{ '; ' if not loop.last }}{% endfor %} uses Liquidity risk and return here. Recorded classifications are retained.</p>{% endif %}
+<form method="post" action="{{ url_for('monte_carlo.index') }}" id="mc-form" data-path-count="{{ path_count }}" data-allocation-check-url="{{ url_for('monte_carlo.allocation_check') }}" novalidate>
+{{ form.hidden_tag() }}{{ error_summary(form) }}
+{% set first = first_error(form, ['flexible_amount','resilience','equity_percent','income_percent','liquidity_percent','alternatives_percent']) %}
+{{ wt_field(form.flexible_amount, required=true, autofocus=(first == 'flexible_amount'), hint='Choose any nonnegative annual amount, including zero or an amount above deterministic capacity. This changes only this experiment.') }}
+<p class="meta">Calculated deterministic capacity: {% if allowance is not none %}USD {{ allowance|money_amount }}/year{% else %}unavailable{% endif %} in today's money. It is a reference under bucket-ordered withdrawals, not a ceiling for these rebalanced simulations.</p>
+{{ wt_field(form.resilience, autofocus=(first == 'resilience'), hint='Choose a priority to compare fixed, adaptive and Core-only spending on the same paths. This takes longer. The final-age goal affects cuts only if you choose to protect it.') }}
+<details class="disclosure"><summary>When does Flexible change?</summary>
+{% include 'retirement/_resilience_rule.html' %}</details>
+<div class="table-wrap"><table class="data mc-allocation"><caption>Allocation percentages; the alternative must total exactly 100%</caption><thead><tr><th scope="col">Role</th><th scope="col" class="num">Recorded</th><th scope="col" class="num">Current model</th><th scope="col">Alternative</th></tr></thead><tbody>
+{% for role in roles %}<tr><th scope="row">{{ role|capitalize }}</th><td class="num">{{ experiment.recorded_percentages[role]|money_amount(2) }}%</td><td class="num">{{ experiment.current_percentages[role]|money_amount(2) }}%</td><td>{{ wt_field(form[role ~ '_percent'], required=true, autofocus=(first == role ~ '_percent')) }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p id="mc-allocation-total" class="mc-allocation-total" role="status" aria-live="polite" aria-atomic="true" data-state="{{ allocation_feedback.state }}"{% if allocation_feedback.total is not none %} data-total="{{ allocation_feedback.total }}"{% endif %}>{{ allocation_feedback.message }}</p>
+<noscript><p class="hint">The total above describes the displayed allocation. Run comparison checks any edits before calculating results.</p></noscript>
+<p class="hint">{{ path_count|money_amount(0) }} paths per allocation. Larger portfolios and longer horizons take longer. With JavaScript enabled, the bar shows completed paths for both allocations. Repeating unchanged inputs uses the same market sequences.</p>
+{{ form.run_comparison(class='btn btn-primary') }}<p id="mc-run-status" role="status" aria-live="polite"></p>
+</form>
+</section>

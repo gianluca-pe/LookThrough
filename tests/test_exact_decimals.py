@@ -157,6 +157,7 @@ def test_old_backup_rounding_is_audited_and_new_format_rejects_excess_precision(
         payload=json.loads(export_backup())
         payload['version']=10
         payload['tables'].pop('decimal_conversions')
+        payload["tables"].pop("monte_carlo_snapshots")
         row=next(row for row in payload['tables']['postings'] if row['posting_kind']=='instrument')
         row['quantity_delta']='100000.009999999995'
         validated=validate_backup(json.dumps(payload).encode())
@@ -214,6 +215,7 @@ def test_rounding_a_balanced_activity_into_an_imbalance_blocks_conversion(app):
         payload = json.loads(export_backup())
         payload['version'] = 10
         payload['tables'].pop('decimal_conversions')
+        payload["tables"].pop("monte_carlo_snapshots")
         amounts = {'cash':'-3.010', 'clearing':'3.005', 'expense':'0.005'}
         for row in payload['tables']['postings']:
             if row['posting_kind'] in amounts:

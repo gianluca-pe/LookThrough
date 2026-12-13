@@ -103,6 +103,29 @@ without JavaScript. Keep its output and the synthetic `/tmp/lt-mc-*.png` capture
 for verification. `tests/test_retirement_resilience.py` exercises priority,
 recovery timing, access restrictions, cash flows, zero targets and signed reports.
 
+The same browser check exercises the analysis sections and saves two results in
+a fresh demo, including comparison without JavaScript. Start with empty slots.
+For full-size storage verification run:
+
+```sh
+.venv/bin/python tests/monte_carlo_storage.py
+```
+
+Retain its JSON lines for sizes, times and the path comparison. The script fills
+ten slots in a disposable database, starts a fresh app, deletes a saved run and
+restores the exported backup through the validation and confirmation routes.
+It checks that path 1,000 renders identically after restart and restore.
+`tests/test_monte_carlo_archive.py` covers historical reads with the live engine
+disabled, stale saves, slot replacement, CSRF, failed writes and damaged backups.
+
+Snapshot format 1 uses typed JSON for frozen evidence and summary data. Each
+newline-delimited annual history is a base64-encoded zlib block containing role
+returns and both mixes in strategy order. Each strategy year stores closing
+balance, Core gap, Flexible paid, level, supported level, Core paid and Flexible
+budget. Money and returns are Decimal strings. Preserve these field meanings
+when adding formats. JSON restore verifies the SHA-256 digest, portfolio identity,
+structure and path blocks. The digest checks corruption, not authenticity.
+
 For the 43-year Monte Carlo calculation benchmark, compare the same synthetic
 portfolio with two sources and with each source split ten ways:
 

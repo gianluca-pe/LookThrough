@@ -1304,3 +1304,65 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
   .dataset-panel { top: calc(100% + 4px); left: 12px; max-width: calc(100vw - 24px); }
 }
 @media print { .dataset-panel { display: none; } }
+
+/* Monte Carlo sections and local save slots */
+.analysis-links, .mc-tabs, .mc-controls, .mc-controls nav {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1.2rem;
+}
+.analysis-links { margin:0 0 1rem; font-size:.91rem; }
+.analysis-links .btn:first-of-type, .analysis-links a:not(.btn) + .btn, .analysis-links .meta { margin-left:auto; }
+.mc-banner { border-radius:10px; padding:1.25rem 1.5rem; background:#174c3d; color:#e3f3ec; font-size:.87rem; }
+.mc-kicker { font-weight:600; text-transform:uppercase; letter-spacing:.07em; font-size:.76rem; }
+.mc-banner .retirement-facts { grid-template-columns:1.4fr 1fr 1fr 1fr; margin:1rem 0; }
+.mc-banner .retirement-facts span { color:#c8e5d9; }
+.mc-banner strong { color:#fff; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.mc-rerun, .mc-note { margin:1rem 0; }
+.mc-rerun > summary { cursor:pointer; font-weight:600; color:var(--color-accent); }
+.mc-rerun[open] > summary { margin-bottom:1rem; }
+.mc-note { white-space:pre-wrap; overflow-wrap:anywhere; padding-left:1rem; border-left:3px solid var(--color-border-strong); }
+.mc-tabs { gap:0; border-bottom:1px solid var(--color-border-strong); margin:1rem 0 1.25rem; }
+.mc-tabs a { color:var(--color-text-muted); padding:.75rem 1rem; font-weight:600; border-bottom:3px solid transparent; }
+.mc-tabs [aria-current] { color:var(--color-accent); border-color:var(--color-accent); }
+.mc-controls { justify-content:space-between; gap:.5rem; margin-bottom:1rem; }
+.mc-controls nav { gap:0; padding:.2rem; border-radius:.5rem; background:#eeebe6; }
+.mc-controls a { color:var(--color-text); font-size:.86rem; padding:.45rem .75rem; border-radius:.35rem; }
+.mc-controls [aria-current] { background:var(--color-surface); color:var(--color-accent); font-weight:650; box-shadow:var(--shadow-card); }
+.mc-pair, .mc-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem; }
+.mc-pair > div { min-width:0; }
+.mc-score { display:grid; align-items:center; grid-template-columns:5.25rem 1fr 4.3rem; gap:.6rem; padding:.3rem 0; }
+.mc-score strong { text-align:right; font-variant-numeric:tabular-nums; }
+.mc-score meter { width:100%; height:1.2rem; }
+.mc-score meter::-webkit-meter-optimum-value { background:var(--color-accent); }
+.mc-score + p { margin-top:.7rem; }
+.mc-figure .chart-box { height:clamp(17rem,34vw,24rem); margin:1.2rem 0; }
+.mc-figure .chart-box[hidden] { display:none; }
+.mc-slots { gap:.85rem; }
+.mc-slot { position:relative; display:flex; gap:1rem; padding:1rem; align-items:center; border:1px dashed var(--color-border-strong); border-radius:.55rem; color:var(--color-text-muted); overflow-wrap:anywhere; }
+.mc-slot.filled { border-style:solid; background:white; color:var(--color-text); }
+.mc-slot a { font-size:1.05rem; font-weight:650; }
+.mc-slot a::after { content:''; position:absolute; inset:0; }
+.mc-slot:focus-within, .mc-slot.selected, .mc-slot:has(a):hover { border-color:var(--color-accent); background:var(--color-accent-soft); }
+.mc-slot-no { font:600 1.4rem var(--font-num); color:var(--color-text-muted); flex:none; }
+.mc-slot p { margin:.6rem 0; }
+.mc-workspace .retirement-facts > div, .page-head h1 { overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .topbar .brand .portfolio-name { display:none; }
+  .mc-pair,.mc-slots { grid-template-columns:1fr; }
+  .mc-banner { padding:1rem; }
+  .mc-banner .retirement-facts { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:.6rem; }
+  .mc-banner .retirement-facts strong { font-size:1rem; }
+  .mc-tabs a { padding:.55rem .6rem; font-size:.86rem; }
+  .mc-controls a { padding:.45rem .5rem; font-size:.81rem; }
+  .analysis-links a:not(.btn) + .btn { margin-left:0; }
+}
+@media print {
+  .analysis-links,.mc-tabs,.mc-rerun,.mc-controls a:not([aria-current]) { display:none; }
+  .mc-banner, .mc-banner .retirement-facts span, .mc-banner strong { background:white; color:black; }
+  .mc-figure .chart-box { break-inside:avoid; }
+}
+
+.mc-workspace .mc-breakdown { margin-bottom:1.2rem; }
+.mc-compare-form select { max-width:min(100%,18rem); }
+.mc-compare .mc-difference { background:var(--color-accent-soft); }
+.mc-compare .num { white-space:normal; overflow-wrap:anywhere; max-width:18rem; }
+.mc-compare th[colspan] { background:var(--color-surface-sunk); padding-block:1rem; }

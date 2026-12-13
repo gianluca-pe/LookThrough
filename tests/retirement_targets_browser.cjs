@@ -98,7 +98,7 @@ let socket;
   await navigate(base + '/retirement');
   assert.equal(await evaluate("document.getElementById('flexible_amount').value"), '120.01');
   checks.push('Exact annual target, separate capacity, keyboard validation, review/save/reopen and reduced motion');
-  const experimentUrl = await evaluate("document.querySelector('a[href*=monte-carlo]').href");
+  const experimentUrl = await evaluate("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').href");
   await navigate(experimentUrl);
   assert.equal(await evaluate("document.getElementById('flexible_amount').value"), '120.01');
   assert.match(await evaluate("document.getElementById('mc-allocation-total').innerText"), /Total: 100%.*allocation complete/);

@@ -1,13 +1,21 @@
-"""Read-only Monte Carlo workspace entered from a signed retirement review."""
+"""Signed live experiments and independently readable historical analyses."""
 from decimal import Decimal, ROUND_HALF_UP
 from collections import OrderedDict
 from threading import Lock
 import json
 
-from flask import Blueprint, Response, abort, current_app, jsonify, redirect, render_template, request, stream_with_context, url_for
+from flask import Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template, request, stream_with_context, url_for
 from itsdangerous import BadData, URLSafeSerializer
 from werkzeug.datastructures import MultiDict
 
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.extensions import db
+from app.models import MonteCarloSnapshot
+from app.services.ledger_writes import ledger_write
+from app.services.monte_carlo_archive import path_data, read_analysis, snapshot, sources
+from app.retirement_forms import AnalysisForm, DeleteAnalysisForm, SaveAnalysisForm
 from app.retirement import _basis_digest, _read_affordability_review, _review_flexible, _review_is_saved
 from app.retirement_forms import MonteCarloForm, MonteCarloAllocationForm, RetirementAffordabilityForm
 from app.services.retirement_affordability import prepare_affordability, solve_affordability
@@ -51,11 +59,7 @@ def _load_review(token, portfolio):
     if review.get('digest') != _basis_digest(basis):
         return None
     # Source metadata also matters for FD risk mapping and inspectable evidence.
-    fields = ('registration_id', 'instrument_name', 'account_name', 'source_mode', 'native_amount',
-              'native_currency', 'value_date', 'fx_date', 'fx_rate', 'status', 'fixed_deposit',
-              'checkpoint_date', 'latest_cash_effect_date', 'classification_date', 'access_note')
-    evidence = {kind: [{key: row.get(key) for key in fields} for row in summary[kind]]
-                for kind in ('holdings', 'cash_balances')}
+    evidence = sources(summary)
     evidence['income_assumptions'] = [
         {key: getattr(row, key) for key in ('name','annual_amount','currency_code','start_date','end_date','inflation_decimal')}
         for row in plan_incomes(basis['plan']['id'])
@@ -92,7 +96,7 @@ def _run(experiment, percentages):
 
 
 def _run_steps(experiment, percentages):
-    # Keep at most four compact run summaries in this process so report/path
+    # Keep at most four runs with compressed histories so report/path
     # selection can reuse results without rerunning the full simulation.
     # Every route checks the reviewed source digest before consulting this cache.
     cache, lock = current_app.extensions.setdefault('monte_carlo_summaries', (OrderedDict(), Lock()))
@@ -133,11 +137,14 @@ def _stream_run(experiment, percentages, result_url):
     return Response(updates(), mimetype='application/x-ndjson', headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'})
 
 
-def _workspace(report=False):
+def _workspace(report=False, saving=False):
+    submitting = request.method == "POST" and not saving
     portfolio = _current_portfolio()
     if portfolio is None:
         return redirect(url_for('setup.show'))
-    run_token = request.args.get('run', '')
+    run_token = (request.form if saving else request.args).get('run', '')
+    if saving and not run_token:
+        abort(400)
     payload = None
     if run_token:
         try:
@@ -150,7 +157,7 @@ def _workspace(report=False):
             abort(400, 'The comparison path count changed. Run a new comparison from Retirement.')
     if report and payload is None:
         abort(400, 'Open the report from a completed comparison.')
-    review_token = request.form.get('review', '') if request.method == 'POST' else payload.get('review', '') if payload else request.args.get('review', '')
+    review_token = request.form.get('review', '') if submitting else payload.get('review', '') if payload else request.args.get('review', '')
     base_context = dict(portfolio_name=portfolio.name, review_token=review_token, roles=ROLES, path_count=PATH_COUNT)
     try:
         loaded = _load_review(review_token, portfolio)
@@ -179,9 +186,9 @@ def _workspace(report=False):
         initial.update(payload['fields'])
     # GET includes a fresh CSRF token for the next POST; signed GET inputs are
     # validated separately with CSRF disabled because GET performs no write.
-    form = MonteCarloForm() if request.method == 'POST' else MonteCarloForm(MultiDict(initial))
-    if request.method == 'POST' or payload:
-        valid = form.validate() if request.method == 'POST' else MonteCarloForm(MultiDict(initial), meta={'csrf': False}).validate()
+    form = MonteCarloForm() if submitting else MonteCarloForm(MultiDict(initial))
+    if submitting or payload:
+        valid = form.validate() if submitting else MonteCarloForm(MultiDict(initial), meta={'csrf': False}).validate()
         if form.source_digest.data != digest:
             return render_template('retirement/changed.html', portfolio_name=portfolio.name), 409
         if payload and not valid:
@@ -189,7 +196,7 @@ def _workspace(report=False):
         if valid:
             experiment = prepare_experiment(basis, summary, form.flexible_amount.data,
                                             resilience=form.resilience.data)
-        if valid and request.method == 'POST':
+        if valid and submitting:
             fields = {name: str(form[name].data) for name in ('flexible_amount', 'resilience', *(role + '_percent' for role in ROLES))}
             token = _serializer().dumps({'version': MODEL_VERSION, 'path_count': PATH_COUNT, 'review': review_token,
                                          'policy_version': POLICY_VERSION, 'source_digest': digest, 'fields': fields})
@@ -218,6 +225,15 @@ def _workspace(report=False):
             current_app.logger.error('Monte Carlo run failed: %s', type(error).__name__)
             return render_template('retirement/monte_carlo_unavailable.html',
                                    error='This comparison could not be calculated. No outcome frequencies are available. Review the assumptions and try again.', **base_context), 422
+    if result and not report:
+        context = dict(experiment=experiment, result=result, roles=ROLES,
+                       income_assumptions=income_assumptions, summary=sources(summary),
+                       reviewed_flexible=reviewed_flexible, allowance=allowance)
+        if saving:
+            return _save_page(context, portfolio, run_token, saving=True)
+        setup = dict(form=form, review_is_saved=review_is_saved,
+                     allocation_feedback=_allocation_feedback(MultiDict(initial)))
+        return _results(context, portfolio, run_token=run_token, review_token=review_token, setup=setup)
     return render_template('retirement/monte_carlo_details.html' if report else 'retirement/monte_carlo.html',
                            form=form, experiment=experiment, basis=basis, summary=summary,
                            allocation_feedback=_allocation_feedback(MultiDict({role + '_percent': form[role + '_percent']._value() for role in ROLES})),
@@ -236,3 +252,169 @@ def index():
 @monte_carlo_blueprint.get('/details')
 def details():
     return _workspace(report=True)
+
+VIEWS = {'overview': 'Overview', 'lifestyle': 'Lifestyle', 'capital': 'Capital',
+         'risk': 'Risk', 'paths': 'Explore paths', 'assumptions': 'Assumptions'}
+
+
+def _results(context, portfolio, *, item=None, run_token=None, review_token=None, setup=None):
+    result = context['result']
+    experiment = context['experiment']
+    plan = experiment['basis']['plan']
+    view = request.args.get('view', 'overview')
+    if view == 'save' and not item:
+        return _save_page(context, portfolio, run_token)
+    if view not in VIEWS:
+        abort(404)
+    mix = request.args.get('mix', 0, type=int)
+    if mix not in (0, 1):
+        abort(400)
+    strategies = result['analysis'][mix]
+    strategy = request.args.get('strategy', 0, type=int)
+    if not 0 <= strategy < len(strategies):
+        abort(400)
+    money_basis = 'nominal' if request.args.get('money') == 'nominal' else 'real'
+    number = request.args.get('path', 1, type=int)
+    error = None
+    path = None
+    if view == 'paths':
+        if not 1 <= number <= result['path_count'] or ('path' in request.args and
+                request.args.get('path', type=int) is None):
+            error = f"Choose a whole path number from 1 to {result['path_count']}."
+        else:
+            block = item.paths_text.split('\n')[number-1] if item else result['histories'][number-1]
+            returns, mixes = path_data(context, block)
+            path = dict(returns=returns, histories=mixes[mix])
+    args = dict(run=run_token) if not item else dict(key=item.id)
+    endpoint = 'monte_carlo.saved' if item else 'monte_carlo.index'
+    def link(section, **changes):
+        options = dict(view=section, mix=mix, strategy=strategy, money=money_basis)
+        if section == 'paths' and not error:
+            options['path'] = number
+        options.update(changes)
+        return url_for(endpoint, **args, **options)
+    return render_template('retirement/analysis.html', **context, portfolio_name=portfolio.name,
+                           item=item, view=view, views=VIEWS, link=link, mix=mix, strategy=strategy,
+                           stats=strategies[strategy], strategies=strategies, money_basis=money_basis,
+                           run_token=run_token, review_token=review_token, setup=setup,
+                           path=path, path_number=number, path_error=error, basis=experiment['basis'], p=plan,
+                           chart=_chart(result) if view == 'overview' else None), 422 if error else 200
+
+
+def _slots(portfolio):
+    return {row.slot: row for row in db.session.scalars(
+        select(MonteCarloSnapshot).filter_by(portfolio_id=portfolio.id))}
+
+
+def _save_page(context, portfolio, token, *, saving=False):
+    slots = _slots(portfolio)
+    free = next((i for i in range(1, 11) if i not in slots), None)
+    slot = request.args.get('slot', free or 1, type=int)
+    form = SaveAnalysisForm()
+    if not saving:
+        if not 1 <= slot <= 10:
+            abort(400)
+        form.slot.data = slot
+        form.previous.data = slots[slot].id if slot in slots else ''
+        form.name.data = f"Retirement at {context['experiment']['basis']['plan']['withdrawal_start_age_years']} · {context['experiment']['basis']['as_of_date']}"
+    elif 'slot' not in request.form:
+        form.slot.data = free
+    slot = form.slot.data
+    current = slots.get(slot)
+    if saving:
+        valid = form.validate()
+        if not 1 <= (slot or 0) <= 10:
+            form.slot.errors = ['Select one of the ten slots.']
+        elif form.previous.data and (not current or form.previous.data != current.id):
+            abort(409, 'This slot changed in another tab. Choose a slot again.')
+        elif current and (not form.replace.data or form.previous.data != current.id):
+            form.replace.errors = ['Review and confirm the replacement before saving.']
+            form.previous.data = current.id
+        elif valid:
+            if current:
+                db.session.delete(current)
+                db.session.flush()
+            item = snapshot(portfolio.id, form, context)
+            db.session.add(item)
+            db.session.commit()
+            flash(f'Analysis saved in slot {slot}.', 'success')
+            return redirect(url_for('monte_carlo.saved', key=item.id))
+    return render_template('retirement/analysis_library.html', form=form, slots=slots, slot=slot,
+                           current=current, run_token=token, context=context,
+                           portfolio_name=portfolio.name), 422 if saving else 200
+
+
+@monte_carlo_blueprint.get('/saved')
+def library():
+    portfolio = _current_portfolio()
+    if not portfolio:
+        return redirect(url_for('setup.show'))
+    slots = _slots(portfolio)
+    summaries = {slot: read_analysis(row.payload_json, row.as_of_date) for slot, row in slots.items()}
+    by_id = {slots[i].id: slots[i] for i in sorted(slots)}
+    choices = list(by_id)[:2]
+    compared = None
+    error = None
+    if 'first' in request.args or 'second' in request.args:
+        choices = [request.args.get(key) for key in ('first', 'second')]
+        if any(key not in by_id for key in choices):
+            flash('A selected snapshot is no longer available. Choose again.', 'error')
+            return redirect(url_for('monte_carlo.library'))
+        if choices[0] == choices[1]:
+            error = 'Select two different saved analyses.'
+        else:
+            compared = [by_id[key] for key in choices]
+    return render_template('retirement/analysis_library.html', portfolio_name=portfolio.name,
+                           slots=slots, summaries=summaries, choices=choices,
+                           compared=compared, compare_error=error), 422 if error else 200
+
+
+@monte_carlo_blueprint.post('/saved')
+def save():
+    try:
+        # Revalidate the signed review and selected slot under one write reservation.
+        with ledger_write(ValueError, 'slot'):
+            return _workspace(saving=True)
+    except (SQLAlchemyError, ValueError) as exc:
+        db.session.rollback()
+        abort(409, str(exc.args[-1]) if isinstance(exc, ValueError) else
+              'Could not save this analysis. The previous slot was preserved. Please try again.')
+
+
+def _item(key):
+    portfolio = _current_portfolio()
+    if not portfolio:
+        abort(404)
+    item = db.session.scalar(select(MonteCarloSnapshot).filter_by(id=key, portfolio_id=portfolio.id))
+    if not item:
+        abort(404)
+    return portfolio, item
+
+
+@monte_carlo_blueprint.get('/saved/<key>')
+def saved(key):
+    portfolio, item = _item(key)
+    data = read_analysis(item.payload_json, item.as_of_date)
+    return _results(data, portfolio, item=item)
+
+
+@monte_carlo_blueprint.route('/saved/<key>/edit', methods=['GET', 'POST'])
+@monte_carlo_blueprint.route('/saved/<key>/delete', methods=['POST'], endpoint='delete')
+def edit(key):
+    portfolio, item = _item(key)
+    deleting = request.endpoint == 'monte_carlo.delete'
+    form = AnalysisForm(obj=item, formdata=request.form if not deleting and request.method == 'POST' else None)
+    delete_form = DeleteAnalysisForm()
+    if request.method == 'POST' and (delete_form if deleting else form).validate():
+        try:
+            if deleting:
+                db.session.delete(item)
+            else:
+                item.name, item.notes = form.name.data, form.notes.data
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            abort(409, 'Could not update this slot. Reload the saved analyses and try again.')
+        return redirect(url_for('monte_carlo.library') if deleting else url_for('monte_carlo.saved', key=key))
+    return render_template('retirement/analysis_edit.html', portfolio_name=portfolio.name, item=item,
+                           form=form, delete_form=delete_form), 422 if request.method == 'POST' else 200

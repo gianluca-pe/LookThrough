@@ -1,0 +1,26 @@
+{% macro figure(title, kind, unit, x, columns, rows, note='', goal=none) %}
+<section class="card mc-figure" data-kind="{{ kind }}" data-unit="{{ unit }}" data-axis="{{ x }}" {% if goal is not none %}data-goal="{{ goal }}"{% endif %}>
+<h2>{{ title }}</h2>
+{% if note %}<p>{{ note }}</p>{% endif %}
+<div class="chart-box" hidden role="img" aria-label="{{ title }}. The table below provides the figures."><canvas aria-hidden="true"></canvas></div>
+<details class="disclosure" open><summary>View figures · {{ unit }}</summary>
+<div class="table-wrap"><table class="data">
+<caption>{{ title }} · {{ unit }}</caption>
+<thead><tr><th scope="col">{{ x }}</th>{% for label in columns %}<th class="num" scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}<tr><th scope="row">{{ row[0] }}</th>
+{% for value in row[1:] %}<td class="num" data-value="{{ value }}">{{ value|money_amount(0 if unit == 'Paths' else 2) }}</td>{% endfor %}
+</tr>{% endfor %}
+</tbody></table></div></details>
+</section>
+{% endmacro %}
+
+{% macro histogram(title, data, unit, note) %}
+{% set rows=[] %}
+{% for count in data.counts %}
+{% set i=loop.index0 %}
+{% set label=data.lower[i]|money_amount ~ (' – ' ~ data.upper[i]|money_amount if data.lower[i]!=data.upper[i] else '') %}
+{% set _=rows.append([label,count]) %}
+{% endfor %}
+{{ figure(title,'bars','Paths',unit,['Path count'],rows,note ~ ' Ranges include their lower bound. Only the last includes its upper bound. Labels are rounded to cents.') }}
+{% endmacro %}

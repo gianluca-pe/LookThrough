@@ -108,7 +108,7 @@ def test_restore_upload_error_focus_and_truthful_counts(
     assert 'aria-describedby="backup_file-error"' in field
     assert "autofocus" in field
     # A failed upload must not zero the stated database contents.
-    assert "6 records across 22 backed-up tables" in body
+    assert "6 records across 23 backed-up tables" in body
     assert "0 source records" not in body
     assert_no_inline_script(body)
 

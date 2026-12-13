@@ -1,0 +1,13 @@
+<section class="card"><h2>Plan at the time of the run</h2>
+{% include 'retirement/_monte_carlo_assumptions.html' %}
+<p>Reviewed Flexible USD {{ reviewed_flexible|money_amount }} per year. The experiment tested USD {{ p.flexible_amount|money_amount }}. Opening obligations USD {{ basis.opening_negative_cash_amount|money_amount }}. Projects excluded USD {{ basis.projects_included_amount|money_amount }}{% if basis.projects_missing_count %} ({{ basis.projects_missing_count }} missing){% endif %}.</p>
+{% for income in income_assumptions %}<p>{{ income.name }} · {{ income.start_date|display_date }} to {{ income.end_date|display_date if income.end_date else 'no end date' }} · {{ income.inflation_decimal|percentage_amount(2) }}% annual escalation</p>{% endfor %}
+<div class="table-wrap"><table class="data"><caption>Target allocations</caption><thead><tr><th scope="col">Role</th>{% for a in result.allocations %}<th class="num" scope="col">{{ a.label }}</th>{% endfor %}</tr></thead><tbody>
+{% for role in roles %}<tr><th scope="row">{{ role|capitalize }}</th>{% for a in result.allocations %}<td class="num">{{ a.weights[role]|percentage_amount(6) }}%</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% if result.resilience %}<h3>{{ result.resilience.label }}</h3>{% include 'retirement/_resilience_rule.html' %}{% endif %}
+</section>
+<section class="card"><h2>Model and limitations</h2>
+{% include 'retirement/_monte_carlo_profile.html' %}
+<p class="meta">Model {{ result.model_version }} · Draws {{ result.draw_version }} · Seed {{ result.seed }}{% if result.resilience %} · Policy {{ result.resilience.version }}{% endif %}</p>
+</section>
+{% include 'retirement/_mc_sources.html' %}

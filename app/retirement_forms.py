@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, DateField, SelectField, StringField, SubmitField, TextAreaField, IntegerField, HiddenField
-from wtforms.validators import InputRequired, Length, NumberRange, Optional
+from wtforms.validators import DataRequired, InputRequired, Length, NumberRange, Optional
 
 from app.form_fields import DecimalField
 from app.planning_forms import RetirementProjectionForm
@@ -221,3 +221,21 @@ class MonteCarloForm(MonteCarloAllocationForm):
                 self.equity_percent.errors.append(str(error))
                 valid = False
         return valid
+
+
+class AnalysisForm(FlaskForm):
+    name = StringField('Analysis name', filters=[lambda s: (s or '').strip()],
+                       validators=[Length(min=1, max=160, message='Enter a name of 1 to 160 characters.')])
+    notes = TextAreaField('Notes (optional)', filters=[lambda s: (s or '').strip()],
+                          validators=[Length(max=2000)])
+
+
+class DeleteAnalysisForm(FlaskForm):
+    confirm = BooleanField('Permanently delete this analysis and its saved paths',
+                           validators=[DataRequired(message='Confirm deletion to continue.')])
+
+
+class SaveAnalysisForm(AnalysisForm):
+    slot = IntegerField('Save slot', validators=[Optional(), NumberRange(min=1, max=10)])
+    previous = HiddenField()
+    replace = BooleanField('Replace the saved analysis in this slot')

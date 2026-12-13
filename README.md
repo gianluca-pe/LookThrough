@@ -26,6 +26,9 @@ See [release notes](RELEASE-NOTES.md) for verification and limitations.
 - Tests retirement resilience with fixed, adaptive and Core-only spending. Choose
   whether Flexible cuts should also protect the final-age goal. See how often
   Core stays covered, how much Flexible is paid and how long cuts last.
+- Explores retirement spending, capital ranges, Core shortfall timing and individual
+  market paths on a dedicated analysis page. Save up to ten named results per
+  portfolio and compare two slots without rerunning a simulation.
 - Offers named local databases, explicit backup-before-upgrade and JSON backup/restore.
 
 Portfolio values and classifications are manual. Settings can explicitly download
@@ -83,7 +86,11 @@ migrate it; older recognized files offer a review and explicit upgrade. The upgr
 keeps a recovery copy, verifies a disposable staged database and then publishes it.
 A failure preserves the original. Newer, unrelated or corrupt files remain untouched.
 
-Current schema: `e8f2a6b0c4d7`. JSON backup format: **11**; restore accepts **1–11**.
+Current schema: `f2b47d39ac61`. JSON backup format: **12**. Restore accepts **1–12**.
+Upgrading from `e8f2a6b0c4d7` adds empty Monte Carlo slots without changing existing
+financial records. Complete the chooser’s upgrade review to use an older database.
+Saved analyses include compressed annual histories, so backups can grow substantially.
+See [saved analyses](CURRENT-BEHAVIOR.md#saved-analyses) for limits and recovery.
 Settings restore validates a disposable database, previews the change and requires
 confirmation before atomic replacement. Recovery copies and JSON exports serve
 different purposes. Keep backups separate from the code; a Git tag is not a data backup.

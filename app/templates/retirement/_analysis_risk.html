@@ -1,0 +1,19 @@
+{% from 'retirement/_analysis_components.html' import figure, histogram %}
+<section class="card">
+<h2>How severe were Core shortfalls?</h2>
+<div class="retirement-facts">
+<div><span>Core covered every year</span><strong>{{ stats.core_share|percentage_amount }}%</strong><small>{{ stats.covered }} of {{ result.path_count }} paths</small></div>
+<div><span>First gap with assets locked</span><strong>{{ stats.locked_first }} paths</strong><small>Positive assets after withdrawals</small></div>
+<div><span>Years with a gap</span><strong>{{ stats.median_years|money_amount(none) }}</strong><small>Median among affected paths</small></div>
+<div><span>Total unpaid Core</span><strong>{{ 'USD ' ~ stats.median_gap|money_amount if stats.median_gap is not none else '—' }}</strong><small>Median among affected paths</small></div>
+</div>
+<p>Any missed Core amount counts, even if funding resumes later. Locked assets can remain when accessible funds run out. Gaps are measured at the start of each year in the portfolio date’s purchasing power.</p>
+</section>
+{% set first=[] %}{% set total=[] %}
+{% for n in stats.first %}
+{% set age=p.withdrawal_start_age_years+loop.index0 %}
+{% set _=first.append([age,n]) %}{% set _=total.append([age,stats.cumulative[loop.index0]]) %}
+{% endfor %}
+{{ figure('When did the first Core gap occur?', 'bars','Paths','Age at withdrawal',['First gap'],first,'Each affected path is counted once.') }}
+{{ figure('How many had already missed Core?', 'line','Paths','Age at withdrawal',['Any gap to date'],total,'Cumulative count out of ' ~ result.path_count ~ ' paths, including those that recovered.') }}
+{% if stats.severity %}{{ histogram('Total unpaid Core over retirement',stats.severity,'USD at the portfolio date','Only paths with a shortfall are included.') }}{% endif %}

@@ -1,0 +1,21 @@
+<section class="card">
+<h2>How often was Core covered every year?</h2>
+<div class="mc-pair">
+{% for a in result.allocations %}{% set index=loop.index0 %}
+<div><h3>{{ a.label }}</h3>
+{% for s in result.analysis[index] %}
+<div class="mc-score"><span>{{ s.label }}</span><meter min="0" max="{{ result.path_count }}" value="{{ s.covered }}" aria-label="{{ s.label }} paths with full Core coverage"></meter><strong>{{ s.core_share|percentage_amount }}%</strong></div>
+{% endfor %}
+{% if result.resilience %}{% set m=result.resilience.mixes[index] %}
+{% set diff=result.analysis[index][1].annual_difference %}
+<p>{% if m.fixed_gaps %}Adaptive spending avoided a Core gap on <strong>{{ m.rescued }} of {{ m.fixed_gaps }}</strong> paths where fixed spending fell short.{% else %}Fixed spending covered Core on every path.{% endif %}
+{% if p.flexible_amount %}Average Flexible paid was {% if diff %}<strong>USD {{ diff|abs|money_amount }} {{ 'less' if diff<0 else 'more' }}</strong> per year with adaptive spending.{% else %}the same under both strategies.{% endif %}{% endif %}</p>
+{% else %}<p>Full lifestyle funded in <strong>{{ a.outcomes.lifestyle.count }}</strong> paths.</p>{% endif %}
+<a href="{{ link('lifestyle',mix=index) }}">Explore spending →</a>
+</div>
+{% endfor %}
+</div></section>
+{% if result.resilience %}<details class="disclosure mc-breakdown" {% if not p.flexible_amount %}open{% endif %}><summary>Strategy outcomes, spending cuts and recovery rates</summary>
+{% include 'retirement/_resilience.html' %}</details>{% endif %}
+<section class="card"><h2>Fixed spending · results for the tested lifestyle</h2><p>Annual Flexible tested: <strong>USD {{ p.flexible_amount|money_amount }}</strong> in today's money.</p>{% include 'retirement/_monte_carlo_outcomes.html' %}</section>
+{% include 'retirement/_mc_overview_charts.html' %}

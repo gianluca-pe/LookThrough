@@ -690,7 +690,8 @@ def _spend_year(pools, *, age, capital, core, flexible, income, obligation, plan
         cash_pool["roles"]["liquidity"] += income_left
     paid_core, paid_flexible = income_to_core + core_withdrawn, income_to_flexible + flex_withdrawn
     if not evidence:
-        return {"core_shortfall_amount": core_shortfall, "flexible_resource_shortfall_amount": flex_shortfall,
+        return {"core_paid_amount": paid_core, "flexible_paid_amount": paid_flexible,
+                "flexible_target_amount": flexible, "core_shortfall_amount": core_shortfall, "flexible_resource_shortfall_amount": flex_shortfall,
                 "remaining_obligation": obligation, "withdrawn_amount": core_withdrawn + flex_withdrawn}
     policy_cut = max(zero, flexible - policy["allowed"])
     cut = max(zero, flexible - paid_flexible)
@@ -1088,7 +1089,8 @@ def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None,
         ending_assets = sum(ending_role_values.values(), Decimal("0"))
         ending_value = ending_assets - outstanding_opening_obligation
         if compact:
-            years.append({"ending_value_amount": ending_value,
+            years.append({"ending_value_amount": ending_value, "pre_return_assets": pre_return_assets,
+                          **{k: lifestyle[k] for k in ("core_paid_amount", "flexible_paid_amount", "flexible_target_amount")},
                           **({"decision": decision} if decision is not None else {}),
                           "core_shortfall_amount": lifestyle["core_shortfall_amount"],
                           "flexible_resource_shortfall_amount": lifestyle["flexible_resource_shortfall_amount"],
@@ -1110,6 +1112,7 @@ def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None,
         years.append(
             {
                 **lifestyle,
+                **({"pre_return_assets": pre_return_assets} if target_weights is not None else {}),
                 **({"decision": decision} if decision is not None else {}),
                 **({"rebalance": rebalance,
                      "source_balances": tuple({**pool, "roles": dict(pool["roles"]), "total_amount": _pool_total(pool)} for pool in pools)} if target_weights is not None else {}),

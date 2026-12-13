@@ -75,8 +75,12 @@ def encode_payload(payload):
     return json.dumps(payload, default=_encode, separators=(",", ":"), allow_nan=False)
 
 
+def decode_payload(text):
+    return json.loads(text, object_hook=_decode)
+
+
 def load_payload(text):
-    payload = json.loads(text, object_hook=_decode)
+    payload = decode_payload(text)
     if payload["version"] != PAYLOAD_VERSION or payload["engine_version"] != ENGINE_VERSION:
         raise ValueError("Unsupported retirement comparison version.")
     return payload

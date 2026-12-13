@@ -1,0 +1,12 @@
+{% from 'retirement/_analysis_components.html' import figure, histogram %}
+{% set rows=[] %}
+{% for row in stats.capital %}
+{% set r=row[money_basis] %}
+{% set _=rows.append([row.ending_age,r.p10,r.p25,r.median,r.p75,r.p90]) %}
+{% endfor %}
+{% set real=money_basis=='real' %}
+{% set goal=result.legacy_real if real else result.legacy_nominal %}
+{% set unit='USD at the portfolio date' if real else 'Nominal USD' %}
+{{ figure('Capital through age ' ~ p.final_age_years,'band',unit,'Age at year-end',['10th','25th','Median','75th','90th'],rows,
+'The darker band contains the middle 50% of balances and the lighter band the middle 80%. Each age includes all paths. The dashed line is the final goal of USD ' ~ goal|money_amount ~ '. It applies only at the last age.',goal) }}
+{{ histogram('How much was left at the end?',stats.real_histogram if real else stats.histogram,unit,'Ending capital across all paths, including those with spending gaps.') }}

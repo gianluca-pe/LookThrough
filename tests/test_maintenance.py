@@ -308,6 +308,7 @@ def test_version_one_backup_is_upgraded_with_empty_allocation_targets(app: Flask
         payload = json.loads(export_backup())
         payload["version"] = 1
         payload["tables"].pop("decimal_conversions", None)
+        payload["tables"].pop("monte_carlo_snapshots")
         payload["tables"].pop("retirement_scenarios")
         payload["tables"].pop("fx_reference_sets")
         payload["tables"].pop("allocation_targets")
@@ -319,7 +320,7 @@ def test_version_one_backup_is_upgraded_with_empty_allocation_targets(app: Flask
             row.pop("annual_inflation_decimal")
         validated = validate_backup(json.dumps(payload).encode())
         assert validated.preview.version == 1
-        assert validated.payload["version"] == 11
+        assert validated.payload["version"] == 12
         assert validated.decoded_tables["allocation_targets"] == []
         assert validated.decoded_tables["retirement_assumptions"] == []
         assert validated.decoded_tables["portfolio_snapshots"] == []
@@ -334,6 +335,7 @@ def test_version_two_backup_is_upgraded_with_missing_inflation(app: Flask) -> No
         payload = json.loads(export_backup())
         payload["version"] = 2
         payload["tables"].pop("decimal_conversions", None)
+        payload["tables"].pop("monte_carlo_snapshots")
         payload["tables"].pop("retirement_scenarios")
         payload["tables"].pop("fx_reference_sets")
         payload["tables"].pop("retirement_assumptions")
@@ -345,7 +347,7 @@ def test_version_two_backup_is_upgraded_with_missing_inflation(app: Flask) -> No
         validated = validate_backup(json.dumps(payload).encode())
 
     assert validated.preview.version == 2
-    assert validated.payload["version"] == 11
+    assert validated.payload["version"] == 12
     assert validated.decoded_tables["portfolios"][0][
         "annual_inflation_decimal"
     ] is None
@@ -357,6 +359,7 @@ def test_version_three_backup_is_upgraded_with_empty_snapshots(app: Flask) -> No
         payload = json.loads(export_backup())
         payload["version"] = 3
         payload["tables"].pop("decimal_conversions", None)
+        payload["tables"].pop("monte_carlo_snapshots")
         payload["tables"].pop("retirement_scenarios")
         payload["tables"].pop("fx_reference_sets")
         payload["tables"].pop("retirement_assumptions")
@@ -366,7 +369,7 @@ def test_version_three_backup_is_upgraded_with_empty_snapshots(app: Flask) -> No
         validated = validate_backup(json.dumps(payload).encode())
 
     assert validated.preview.version == 3
-    assert validated.payload["version"] == 11
+    assert validated.payload["version"] == 12
     assert validated.decoded_tables["portfolio_snapshots"] == []
     assert validated.decoded_tables["retirement_assumptions"] == []
 
@@ -379,6 +382,7 @@ def test_version_four_backup_is_upgraded_with_empty_retirement_assumptions(
         payload = json.loads(export_backup())
         payload["version"] = 4
         payload["tables"].pop("decimal_conversions", None)
+        payload["tables"].pop("monte_carlo_snapshots")
         payload["tables"].pop("retirement_scenarios")
         payload["tables"].pop("fx_reference_sets")
         payload["tables"].pop("retirement_assumptions")
@@ -387,7 +391,7 @@ def test_version_four_backup_is_upgraded_with_empty_retirement_assumptions(
         validated = validate_backup(json.dumps(payload).encode())
 
     assert validated.preview.version == 4
-    assert validated.payload["version"] == 11
+    assert validated.payload["version"] == 12
     assert validated.decoded_tables["retirement_assumptions"] == []
 
 

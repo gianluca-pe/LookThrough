@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import wt_field, wt_checkbox, error_summary %}
+{% block title %}Manage saved analysis{% endblock %}
+{% block heading %}Manage slot {{ item.slot }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('monte_carlo.saved',key=item.id) }}">← {{ item.name }}</a></p>
+<section class="card">
+<h2>Title and notes</h2><p>Portfolio inputs and results stay frozen.</p>
+<form method="post" action="{{ url_for('monte_carlo.edit', key=item.id) }}" novalidate>
+{{ form.hidden_tag() }}{{ error_summary(form) }}
+{{ wt_field(form.name,required=true,autofocus=form.name.errors|length>0) }}
+{{ wt_field(form.notes,autofocus=form.notes.errors and not form.name.errors) }}
+<button type="submit" class="btn btn-primary">Save changes</button>
+</form></section>
+<section class="card">
+<h2>Clear slot {{ item.slot }}</h2>
+<form method="post" action="{{ url_for('monte_carlo.delete', key=item.id) }}" novalidate>
+{% if delete_form.csrf_token %}{{ delete_form.csrf_token(id='delete-csrf') }}{% endif %}
+{{ error_summary(delete_form) }}{{ wt_checkbox(delete_form.confirm,required=true,autofocus=delete_form.confirm.errors|length>0) }}
+<button class="btn btn-danger" type="submit">Delete analysis</button>
+</form></section>
+{% endblock %}

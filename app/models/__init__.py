@@ -43,11 +43,13 @@ from app.models.planning import (
 from app.models.snapshot import SNAPSHOT_STATUS_CODES, PortfolioSnapshot
 from app.models.retirement_plan import RetirementPlan, RetirementIncome
 
+from app.models.monte_carlo_snapshot import MonteCarloSnapshot
 from app.models.retirement_scenario import RetirementScenario
 from app.models.fx_reference import FxReferenceSet
 from app.models.decimal_conversion import DecimalConversion
 
 __all__ = [
+    "MonteCarloSnapshot",
     "DecimalConversion",
     "FxReferenceSet",
     "RetirementScenario",

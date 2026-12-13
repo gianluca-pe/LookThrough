@@ -46,12 +46,13 @@ Excess input precision and overflow are errors. Calculated settlements use half-
 rounding; intermediate conversions/projections retain Decimal precision. Portfolio
 quantities are replayed with exact values, rather than SQLite floating-point SUM.
 
-Schema head `e8f2a6b0c4d7` includes decimal-conversion evidence. Older data upgrades
+Schema head `f2b47d39ac61` retains the decimal-conversion evidence introduced by
+`e8f2a6b0c4d7`. Older data upgrades
 round according to these rules in a staged copy, retain before/after records and
 validate source history before replacement. Original immutable snapshots and FX
 provider evidence remain unchanged. Lossy schema downgrade is refused; a preserved
-pre-upgrade SQLite copy is the recovery path. JSON format 11 includes conversion
-records and accepts formats 1–11 through the validated restore workflow.
+pre-upgrade SQLite copy is the recovery path. JSON format 12 includes conversion
+records and saved Monte Carlo analyses. Restore accepts formats 1–12.
 
 ## FX
 
@@ -232,8 +233,8 @@ costs are unmodelled. Results are conditional scenarios, not guarantees.
 
 Signed links validate model version and current source evidence. A bounded four-run
 process-local cache speeds repeated inspection; source changes require fresh review.
-There is no persistent run archive. Model and draw versions identify repeatable
-calculations; stored policy versions and schema revisions govern data compatibility.
+These checks apply to unsaved experiments. Saved analyses have independent
+historical data and use no live portfolio or simulation cache.
 
 ### Retirement resilience
 
@@ -277,8 +278,60 @@ with involuntary shortfalls. The report replays the selected path's decisions,
 payments, gaps and balances. The original capital charts describe fixed spending.
 
 The signed run and cache include priority and rule version `quarters-v1`.
-Existing v3 links without a priority use fixed spending. Results remain temporary
-and printable. No database or backup-format migration is required.
+Existing v3 links without a priority use fixed spending. Changes to source evidence
+can require a new review for an older unsaved link.
+
+### Saved analyses
+
+Follow **Retirement → Monte Carlo analysis** after reviewing a lifestyle. The
+experiment opens separately. A run stays temporary until **Save snapshot**.
+**Retirement → Saved analyses** works without a fresh projection. Each portfolio
+has ten numbered slots, including multiple experiments on the same portfolio date.
+The first empty slot is the default. Replacement requires explicit confirmation
+against the displayed record. A newer save in that slot invalidates an older form.
+Only names and notes are editable. Clearing a slot requires confirmation. Replacement
+and deletion remove the previous snapshot from the active library. Keep backups
+for recovery. No analysis changes the adopted plan, holdings or transaction history.
+
+Each snapshot stores the dated source evidence, access rules, income, reviewed
+and tested spending, alternative allocation, model assumptions, versions, seed,
+summaries and exact compressed annual histories for each simulated path.
+Historical views read these records without rerunning the engine. A saved path
+includes returns, ending capital, Core paid and missed, Flexible budget and paid
+amounts and adaptive decisions. The live printable report also reconstructs
+source-by-source trades and balances for one path. This more detailed transaction
+breakdown is not stored for every path. Print it before leaving the live run if
+needed. Source mapping and initial valuations remain available under Assumptions.
+
+- Overview pairs the two mixes and reports Core coverage and the change in annual
+  Flexible paid. The detailed strategy table separates lifestyle and goal success.
+- Lifestyle totals use the actual retirement payments deflated at the opening of
+  each year, averaged over all paths. Full and suspended years describe policy
+  decisions. First cut uses only affected paths. Time to recovery is measured from
+  first cut to first full budget among paths that returned to full. A later cut
+  counts once per recovered path. Zero Flexible has no cut statistics.
+- Capital includes all paths, with the 10th, 25th, 50th, 75th and 90th percentiles
+  at each year-end, in nominal or base-date USD. The histogram groups ending
+  balances into equal-width ranges, with one bin for a constant outcome.
+- Risk counts the first Core shortfall once and accumulates those counts by age.
+  Positive assets immediately after a first gap indicate capital still locked
+  at withdrawal. Median shortfall years and total unpaid Core in base-date USD
+  include only affected paths. The severity distribution uses that same subset.
+- Explore paths compares actual strategies on one market sequence. Examples
+  use the first qualifying path in simulation order. Assumptions preserves the
+  dated inputs. All chart figures are available as tables without JavaScript.
+- Compare slots shows recorded values side by side, including growth assumptions,
+  mixes and strategy outcomes. A model or draw change is flagged. Amounts retain
+  their own portfolio date’s purchasing power. Changes cannot be attributed to
+  investment performance alone.
+
+The upgrade from `e8f2a6b0c4d7` creates an empty table without converting amounts.
+Backups before format 12 restore with empty slots. Restoring a backup replaces
+the library alongside the other records. The JSON import limit is 256 MiB.
+New saves reserve space for the rest of the backup by limiting combined snapshot
+payloads and encoded paths to 192 MiB per database. Very long runs may reach
+that limit before all ten slots are occupied. An unsuccessful replacement leaves
+the original intact.
 
 ## Local boundary
 

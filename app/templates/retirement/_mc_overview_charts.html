@@ -1,0 +1,11 @@
+<section class="card"><h2>How much capital remains with fixed spending?</h2><p>USD in {{ basis.as_of_date|display_date }} purchasing power. The bands show the 10th–90th percentiles at each age; the line shows the median. They are distributions, not individual paths or guaranteed limits.</p>
+<p>Goal at age {{ experiment.basis.plan.final_age_years }}: <strong>USD {{ result.legacy_real|money_amount }} today = USD {{ result.legacy_nominal|money_amount }} nominal</strong>. The dashed reference is an end goal, not an annual minimum.</p>
+<div id="mc-charts" data-chart="monte-carlo" data-values="{{ chart|tojson|forceescape }}">
+<div class="mc-chart-grid">{% for allocation in result.allocations %}{% set index = loop.index0 %}{% set last = allocation.rows[-1] %}<section class="mc-chart-panel"><h3>{{ allocation.label }}</h3>
+<div class="chart-box chart-box-tall" role="img" aria-label="{{ allocation.label }} capital distribution; equivalent annual figures are in Capital."><canvas aria-hidden="true"></canvas></div>
+<p class="mc-readout" id="mc-readout-{{ index }}" aria-live="polite">Age {{ last.ending_age }} median: USD {{ last.real.median|money_amount }} today · USD {{ last.nominal.median|money_amount }} nominal.</p>
+</section>{% endfor %}</div>
+<div class="retirement-year-picker" hidden><label for="mc-year">Inspect capital at age <output id="mc-age" for="mc-year">{{ experiment.basis.plan.final_age_years }}</output></label><input type="range" id="mc-year" min="0" max="{{ result.allocations[0].rows|length - 1 }}" value="{{ result.allocations[0].rows|length - 1 }}" step="1"></div>
+</div>
+<p><a href="{{ link('capital',strategy=0) }}">Explore capital and annual figures →</a></p>
+</section>

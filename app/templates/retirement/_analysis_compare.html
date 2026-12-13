@@ -1,0 +1,37 @@
+{% macro pair(label, left, right, display='plain') %}
+<tr{% if left!=right %} class="mc-difference"{% endif %}><th scope="row">{{ label }}{% if left!=right %}<span class="meta"> · changed</span>{% endif %}</th>
+{% for value in [left,right] %}<td class="num">{% if value is none %}—{% elif display=='share' %}{{ value|percentage_amount }}%{% elif display=='rate' %}{{ value|percentage_amount(6) }}%{% elif display=='money' %}{{ value|money_amount }}{% elif display=='date' %}{{ value|display_date }}{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
+{% endmacro %}
+{% set a,b=compared %}
+{% set left,right=summaries[a.slot],summaries[b.slot] %}
+{% set r,t=left.result,right.result %}
+{% set p,q=left.experiment.basis.plan,right.experiment.basis.plan %}
+<section class="card">
+<h2>Snapshot comparison</h2>
+{% if r.model_version!=t.model_version or r.draw_version!=t.draw_version or r.seed!=t.seed or r.path_count!=t.path_count or r.resilience and t.resilience and r.resilience.version!=t.resilience.version %}
+<p class="notice">The model, market draws or policy version changed. These outcomes may not be directly comparable.</p>
+{% endif %}
+<p>Changed rows are highlighted. Each amount uses its own portfolio date’s purchasing power. Differences can reflect inputs, timing and market exposure.</p>
+<div class="table-wrap"><table class="data mc-compare">
+<thead><tr><th scope="col">Portfolio and assumptions</th>{% for row in compared %}<th scope="col" class="num"><a href="{{ url_for('monte_carlo.saved',key=row.id) }}">Slot {{ row.slot }} · {{ row.name }}</a></th>{% endfor %}</tr></thead>
+<tbody>
+{{ pair('Portfolio date',a.as_of_date,b.as_of_date,'date') }}
+{{ pair('Starting capital · USD',left.experiment.starting_capital,right.experiment.starting_capital,'money') }}
+{{ pair('Locked · USD',left.experiment.locked_amount,right.experiment.locked_amount,'money') }}
+{% for key,label,fmt in [('current_age_years','Starting age','plain'),('withdrawal_start_age_years','Retirement age','plain'),('final_age_years','Final age','plain'),('core_amount','Core / year · USD','money'),('flexible_amount','Flexible / year · USD','money'),('annual_savings_amount','Working savings / year · nominal USD','money'),('core_inflation_decimal','Inflation','rate'),('terminal_legacy_target_amount','Final goal · USD','money')] %}
+{{ pair(label,p[key],q[key],fmt) }}{% endfor %}
+{{ pair('Resilience',r.resilience.label if r.resilience else 'Fixed only',t.resilience.label if t.resilience else 'Fixed only') }}
+{% for role in left.roles %}{{ pair(role|capitalize ~ ' growth',left.experiment.basis.role_returns[role],right.experiment.basis.role_returns[role],'rate') }}{% endfor %}
+{% for i in [0,1] %}
+<tr><th colspan="3" scope="colgroup">{{ r.allocations[i].label }}</th></tr>
+{% for role in left.roles %}{{ pair(role|capitalize ~ ' weight',r.allocations[i].weights[role],t.allocations[i].weights[role],'rate') }}{% endfor %}
+{% for j in range(3) %}
+{% set x=r.analysis[i][j] %}{% set y=t.analysis[i][j] %}
+{% if x or y %}
+{% for key,label,fmt in [('core_share','Core covered every year','share'),('annual_paid','Annual Flexible paid · USD','money'),('goal_share','Final goal met','share')] %}
+{{ pair((x.label if x else y.label) ~ ' · ' ~ label,x[key] if x else none,y[key] if y else none,fmt) }}
+{% endfor %}{% endif %}{% endfor %}{% endfor %}
+</tbody>
+</table></div>
+<p class="hint">A dash means the strategy was not tested. Open either analysis for the full income schedule, starting sources and risk assumptions.</p>
+</section>

@@ -34,6 +34,7 @@ class PositionValuation:
     missing_source: str | None
     stale_sources: tuple[str, ...]
     fx_path: tuple[str, ...] | None
+    fx_rate: Decimal | None = None
 
 
 class StatementValueValidationError(ValueError):
@@ -233,6 +234,7 @@ def value_position(
         reporting_currency=reporting_currency,
         value_date=source.effective_date,
         fx_date=fx.effective_date,
+        fx_rate=fx.rate,
         source_mode=source_mode,
         status=status,
         missing_reason=None,

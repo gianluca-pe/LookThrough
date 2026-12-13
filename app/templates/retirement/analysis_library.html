@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import wt_field, wt_checkbox, error_summary %}
+{% block title %}Monte Carlo · Saved analyses{% endblock %}
+{% block heading %}{{ 'Save analysis' if form else 'Saved analyses' }}{% endblock %}
+{% block content %}
+<div class="retirement-workspace mc-workspace">
+<nav class="analysis-links"><a href="{{ url_for('retirement.index') }}">← Retirement planner</a>
+{% if form %}<a href="{{ url_for('monte_carlo.index', run=run_token) }}">Back to results</a>{% endif %}
+<span class="meta">{{ slots|length }} of 10 slots in use</span></nav>
+{% if form %}
+<section class="card">
+<h2>Slot {{ slot or '—' }} · {{ 'Replace analysis' if current else 'New analysis' }}</h2>
+<p>Portfolio as of {{ context.experiment.basis.as_of_date|display_date }} · USD {{ context.experiment.starting_capital|money_amount }} · Flexible USD {{ context.experiment.basis.plan.flexible_amount|money_amount }}/year · {{ context.result.resilience.label if context.result.resilience else 'Fixed only' }}</p>
+<form method="post" action="{{ url_for('monte_carlo.save') }}" novalidate id="save-analysis">
+{{ form.hidden_tag() }}<input type="hidden" name="run" value="{{ run_token }}"><input type="hidden" name="slot" value="{{ slot or '' }}">
+{{ error_summary(form) }}
+<div class="mc-pair">{{ wt_field(form.name,required=true,autofocus=form.name.errors|length>0) }}
+{{ wt_field(form.notes,autofocus=form.notes.errors and not form.name.errors) }}</div>
+{% if current %}
+<p class="notice">This will permanently replace <strong>{{ current.name }}</strong> saved on {{ current.created_at.date()|display_date }}, including its notes and paths.</p>
+{{ wt_checkbox(form.replace,required=true,autofocus=form.replace.errors|length>0) }}
+{% endif %}
+<button class="btn {{ 'btn-danger' if current else 'btn-primary' }}" type="submit">{{ 'Replace' if current else 'Save to' }} slot {{ slot or '—' }}</button>
+</form>
+</section>
+<h2 id="slot" tabindex="-1" {% if form.slot.errors %}autofocus{% endif %}>Choose a slot</h2>
+{% else %}
+<p class="lede">Each slot keeps the portfolio, assumptions and results from one Monte Carlo run. Open any analysis without recalculating it.</p>
+{% if slots|length > 1 %}
+<form class="analysis-links mc-compare-form" method="get" novalidate>
+{% if compare_error %}<div class="error-summary" role="alert"><a href="#second">{{ compare_error }}</a></div>{% endif %}
+{% for field,label in [('first','Compare'),('second','With')] %}
+{% set number=loop.index0 %}
+<label for="{{ field }}">{{ label }}</label>
+<select id="{{ field }}" name="{{ field }}" {% if number==1 and compare_error %}autofocus aria-invalid="true" aria-describedby="compare-error"{% endif %}>
+{% for i,row in slots|dictsort %}<option value="{{ row.id }}" {% if row.id==choices[number] %}selected{% endif %}>{{ i }} · {{ row.name }}</option>{% endfor %}
+</select>
+{% endfor %}
+<button type="submit" class="btn">Compare slots</button>
+{% if compare_error %}<p class="field-error" id="compare-error">{{ compare_error }}</p>{% endif %}
+{% if compared %}<a href="{{ url_for('monte_carlo.library') }}">Close comparison</a>{% endif %}
+</form>
+{% if compared %}{% include 'retirement/_analysis_compare.html' %}{% endif %}
+{% endif %}
+{% if not slots %}<p>Start with a <a href="{{ url_for('retirement.index') }}">retirement review</a>, run Monte Carlo and choose <strong>Save snapshot</strong>.</p>{% endif %}
+{% endif %}
+<div class="mc-slots">
+{% for i in range(1,11) %}
+{% set row = slots.get(i) %}
+{% set url = url_for('monte_carlo.index',run=run_token,view='save',slot=i) if form else url_for('monte_carlo.saved',key=row.id) if row else none %}
+<div class="mc-slot {{ 'filled' if row }} {{ 'selected' if slot == i }}">
+<span class="mc-slot-no">{{ '%02d'|format(i) }}</span>
+<div>{% if url %}<a href="{{ url }}" {% if slot==i %}aria-current="true"{% endif %}><span class="sr-only">Slot {{ i }} · </span>{{ row.name if row else 'Empty slot' }}</a>{% else %}Empty slot{% endif %}
+{% if row %}
+<div class="meta">Portfolio {{ row.as_of_date|display_date }} · Saved {{ row.created_at.strftime('%d %b %Y, %H:%M') }} UTC</div>
+{% if not form %}
+{% set data=summaries[i] %}{% set study=data.result.analysis[0] %}
+<p>USD {{ data.experiment.starting_capital|money_amount }} · Flexible {{ data.experiment.basis.plan.flexible_amount|money_amount }}/yr</p>
+<div class="meta">{{ data.result.resilience.label if data.result.resilience else 'Fixed only' }} · Core covered in current mix</div>
+<strong>Fixed {{ study[0].core_share|percentage_amount }}%{% if study|length > 1 %} · Adaptive {{ study[1].core_share|percentage_amount }}%{% endif %}</strong>
+{% endif %}{% endif %}
+</div></div>
+{% endfor %}
+</div>
+</div>
+{% endblock %}

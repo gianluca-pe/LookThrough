@@ -64,6 +64,7 @@ def test_migration_baseline_upgrades_disposable_database(
             "portfolio_snapshots",
             "retirement_assumptions",
             "retirement_scenarios",
+            "monte_carlo_snapshots",
     } <= table_names
     assert "reference" in account_columns
     assert "cash_settlement_account_id" in account_columns
@@ -81,7 +82,7 @@ def test_migration_baseline_upgrades_disposable_database(
         "currency_treatment_code",
     } <= instrument_columns
     assert "expected_maturity_proceeds_amount" in fixed_deposit_columns
-    assert head_revision == "e8f2a6b0c4d7"
+    assert head_revision == "f2b47d39ac61"
 
 
 def test_relationship_migration_preserves_account_eligibility(
@@ -131,7 +132,7 @@ def test_relationship_migration_preserves_account_eligibility(
         ).scalar_one()
     assert eligible == 0
     assert rule_count == 0
-    assert head == "e8f2a6b0c4d7"
+    assert head == "f2b47d39ac61"
 
 
 def test_planning_migration_preserves_legacy_classification_rows(
@@ -208,7 +209,7 @@ def test_funding_migration_preserves_portfolio_and_adds_no_assumption(
     assert row.name == "Example portfolio"
     assert row.annual_spending_amount == 30000000
     assert row.annual_inflation_decimal is None
-    assert head == "e8f2a6b0c4d7"
+    assert head == "f2b47d39ac61"
 
 
 def test_fd_expected_proceeds_migration_preserves_existing_terms(

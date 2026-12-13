@@ -353,13 +353,14 @@ def test_backup_v6_roundtrip_and_v5_preservation(app):
         db.session.commit()
         before = project(portfolio)["years"][0]["ending_value_amount"]
         blob = export_backup()
-        assert json.loads(blob)["version"] == 11
+        assert json.loads(blob)["version"] == 12
         restore_backup(validate_backup(blob))
         portfolio = db.session.scalar(select(Portfolio))
         assert project(portfolio)["years"][0]["ending_value_amount"] == before
         old = json.loads(blob)
         old["version"] = 5
         old["tables"].pop("decimal_conversions", None)
+        old["tables"].pop("monte_carlo_snapshots")
         old["tables"].pop("retirement_scenarios")
         old["tables"].pop("fx_reference_sets")
         old["tables"].pop("retirement_plans")
