@@ -8,7 +8,7 @@
 </head>
 <body class="database-entry">
 <a class="skip-link" href="#main">Skip to main content</a>
-<header class="database-masthead"><a class="brand" href="{{ url_for('chooser') }}">LookThrough</a><span class="meta">Private · On this computer</span></header>
+<header class="database-masthead"><a class="brand" href="{{ url_for('chooser') }}">LookThrough</a><span class="meta">{% if config.WEB_TRIAL %}Mac preview · Synthetic data only{% else %}Private · On this computer{% endif %}</span></header>
 <main id="main" class="database-main">
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}
 <div class="flashes" role="status">{% for category, message in messages %}<p class="flash flash-{{ category }}">{{ message }}</p>{% endfor %}</div>

@@ -345,3 +345,24 @@ The Finder launcher waits up to 60 seconds, with progress messages, and probes
 loopback directly regardless of curl configuration or proxy environment variables.
 Early exits report the server status; timeout reports the readiness-check error
 and stops the attempted server. Direct `./run.sh` startup has no readiness timeout.
+
+## Mac web preview (synthetic data only)
+
+The trial app runs the same chooser and portfolio services in a private
+WKWebView session. It starts its own Waitress listener on 127.0.0.1 with a
+port assigned by macOS. A direct health check precedes the chooser. The
+app restricts window navigation to that exact origin, including reports,
+and applies a same-origin content policy. Host and CSRF checks still apply.
+The port is reachable by other local processes while the preview runs.
+Quit with ⌘Q or close the main window to stop the listener. Closing a report
+leaves the main window open. A startup failure offers retry or quit.
+
+Only the preview uses `~/Library/Application Support/LookThrough Web Preview/`.
+The chooser, per-file Flask apps, restore staging, upgrade copies and temporary
+migrations use this tree. One process holds a lock there. First launch creates
+two practice files via the bundled migrations. A completion marker prevents
+reseeding on subsequent launches. The app neither imports nor synchronizes
+the browser or Qt installation. Replacing the bundle leaves the preview
+folder in place. The preview has the same editing, upgrade, restore and
+manual public FX capabilities as the browser app. Keep all inputs synthetic.
+There is no change to schema, backup format, calculation or the shell launchers.

@@ -1366,3 +1366,11 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
 .mc-compare .mc-difference { background:var(--color-accent-soft); }
 .mc-compare .num { white-space:normal; overflow-wrap:anywhere; max-width:18rem; }
 .mc-compare th[colspan] { background:var(--color-surface-sunk); padding-block:1rem; }
+
+@media print {
+  .web-preview .topbar, .web-preview .sidebar, .web-preview .skip-link { display: none; }
+  .web-preview .shell { display: block; }
+  .web-preview .main { padding: 0; }
+  .web-preview .retirement-report table { min-width: 0; }
+  .web-preview .retirement-report :is(th, td) { padding: 3px; white-space: normal; }
+}

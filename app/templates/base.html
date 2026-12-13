@@ -20,7 +20,7 @@
 <script src="{{ static_url('js/enhance.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </head>
-<body>
+<body{% if config.WEB_TRIAL %} class="web-preview"{% endif %}>
 <a class="skip-link" href="#main">Skip to main content</a>
 
 <header class="topbar">

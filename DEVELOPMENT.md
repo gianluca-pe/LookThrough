@@ -193,3 +193,45 @@ actual limitations in RELEASE-NOTES.md. Commit and tag an accepted release witho
 rewriting an existing tag. Public upload and any external network behavior require
 explicit authorization. Never package .git history, .venv, instance/, backups or
 exports into a source-only distribution by copying the entire working folder.
+
+## Mac web preview
+
+Local experiment for Apple silicon. Build from the worktree root on macOS
+with Python 3.14 and the standard Mac developer tools. Use a fresh environment
+for the preview. Only build dependencies need a network connection.
+
+```sh
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r desktop/requirements.txt
+.venv/bin/python -m pip check
+desktop/build.sh
+.venv/bin/python tests/web_preview_e2e.py
+```
+
+The build replaces only the generated preview outputs in build/ and dist/.
+PyInstaller bundles Python, the server and PyObjC. AppKit and WebKit come
+from macOS. The spec explicitly includes templates, static files, Alembic
+scripts and logging.config. The ad hoc signature is for local testing.
+No distribution signing, notarization or clean-machine certification.
+
+To run from source, use `.venv/bin/python -m desktop.main`. Source and
+bundle use the same preview folder. Add `--verify` for a fresh, disposable
+run with native keyboard events and WKWebView screenshots. The full E2E
+command above checks the generated assertions and process exit. It needs an
+interactive Mac session, Chrome, Node 22+ and free loopback port 5001.
+It starts run.sh in a temporary copy with independently generated samples.
+It launches the bundle through Launch Services and compares both
+Overview charts and tables and both Holdings tables with headless Chrome.
+The lifecycle checks launch additional bundle copies under a temporary HOME,
+stop only those test processes, and measure time to HTTP health. The
+replacement check uses two copies of the same build.
+
+The test prints temporary artifact directories for the logs, JSON checks,
+screenshots, CSV, backup, report PDF and synthetic files. It supplies file
+URLs in place of interacting with the native panels and prints to PDF.
+The plain-select check disables page JavaScript. The reduced-motion check
+uses Chrome emulation. For the Monte Carlo comparison use the reference
+fixture's USD 100 goal and USD 33,037.16 annual Flexible input. The sample
+splits the same capital across more sources and different spending buckets,
+so its own deterministic maximum differs. The fixed strategy should still
+match the benchmark under the same explicit spending and allocation inputs.

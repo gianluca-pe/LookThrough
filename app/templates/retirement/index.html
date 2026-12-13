@@ -141,7 +141,7 @@
 <p class="hint">The dashed line marks the amount you want left at {{ p.final_age_years }}; it is an end goal, not a minimum balance for every year.</p>
 </section>
 {% endif %}
-<p class="retirement-details"><a href="{{ url_for('retirement.details', review=review_token) }}" target="_blank" rel="noopener">View / print detailed assumptions &amp; annual path <span class="meta">(new tab)</span></a></p>
+<p class="retirement-details"><a href="{{ url_for('retirement.details', review=review_token) }}" target="_blank" rel="noopener">View / print detailed assumptions &amp; annual path <span class="meta">({% if config.WEB_TRIAL %}new window{% else %}new tab{% endif %})</span></a></p>
 {% if result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}<section class="card"><h2>Test changing investment returns</h2><p>See how often this reviewed lifestyle holds up across simulated market paths, and compare your current mix with another allocation. Saving first is not required.</p><a class="btn" data-reviewed-action href="{{ url_for('monte_carlo.index', review=review_token) }}">Test with Monte Carlo</a><p class="hint">Tests the reviewed Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year. Temporary experiment edits do not adopt a plan. The first risk profile models USD outcomes.</p></section>{% endif %}
 <noscript><p>The detailed annual path includes the data for both charts. Projections and saving work without JavaScript.</p></noscript>
 {% endif %}

@@ -143,7 +143,10 @@ class DatasetDispatcher:
 
 
 def create_launcher(config=None):
-    application = Flask(__name__, instance_relative_config=True)
+    application = Flask(
+        __name__, instance_relative_config=True,
+        instance_path=(config or {}).get("INSTANCE_PATH"),
+    )
     # A fresh process key makes old dataset links require intentional re-selection.
     application.config.from_mapping(SECRET_KEY=token_hex(32), SESSION_COOKIE_NAME='lt_chooser')
     application.config.update(config or {})

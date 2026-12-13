@@ -36,6 +36,20 @@ Banca d'Italia public FX reference rates, review them and save them locally. No
 portfolio details are sent with that request. Ordinary use works offline; manual FX
 entry remains available.
 
+## Local Mac preview
+
+This branch includes a Finder-launchable trial of the web interface.
+After [building the preview](DEVELOPMENT.md#mac-web-preview), double-click
+**LookThrough Web Preview.app** in `dist/`. The app contains its Python runtime,
+opens a Mac window and needs no Terminal or separate browser. Use **synthetic
+data only**. The preview keeps edits in its own Application Support folder.
+
+Start with **A - Complete** for allocation and retirement. Compare **B - Missing
+and stale** in Holdings for the same date, 30 August 2026. Both display the
+same portfolio name. Open the name menu to check which file you are using.
+Use ⌘O to switch databases, ⌘P to print, ⌘W to close a report and ⌘Q to quit.
+The original browser setup below remains available.
+
 ## Install and run
 
 Python 3.12+ is required. macOS with Python 3.14.8 is the verified environment for
