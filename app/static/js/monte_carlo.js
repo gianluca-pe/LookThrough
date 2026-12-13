@@ -5,7 +5,7 @@
   if (form) {
     var pathCount = Number(form.dataset.pathCount);
     var status = document.getElementById('mc-run-status');
-    var fields = Array.from(form.querySelectorAll('input:not([type=hidden])'));
+    var fields = Array.from(form.querySelectorAll('input:not([type=hidden]), select'));
     var original = fields.map(function (field) { return field.value; }).join('|');
     var button = document.getElementById('run_comparison');
     var buttonLabel = button.value;
@@ -88,6 +88,7 @@
       button.value = buttonLabel;
       status.classList.remove('sr-only');
       fields.forEach(function (field) { field.readOnly = false; });
+      form.elements.resilience.disabled = false;
       scheduleAllocationCheck();
     }
     form.addEventListener('input', function () {
@@ -105,6 +106,8 @@
         allocationStatus.textContent = 'The alternative allocation is checked again on submission.';
       }
       running = true;
+      var submitted = new FormData(form);
+      form.elements.resilience.disabled = true;
       button.disabled = true;
       button.value = 'Calculating…';
       fields.forEach(function (field) { field.readOnly = true; });
@@ -124,10 +127,11 @@
       waiting.scrollIntoView({block: 'nearest', behavior: 'instant'});
       controller = new AbortController();
       try {
-        var response = await fetch(form.action, {method: 'POST', body: new FormData(form),
+        var response = await fetch(form.action, {method: 'POST', body: submitted,
           headers: {'X-Monte-Carlo-Progress': '1'}, signal: controller.signal});
         if (!(response.headers.get('Content-Type') || '').includes('application/x-ndjson')) {
           // Ordinary POST preserves server-rendered validation and linked error focus.
+          form.elements.resilience.disabled = false;
           HTMLFormElement.prototype.submit.call(form);
           return;
         }

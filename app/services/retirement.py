@@ -950,7 +950,7 @@ def run_retirement_projection(basis, annual_returns=()):
     return _run_retirement_projection(basis, annual_returns)
 
 
-def run_generated_projection(basis, annual_returns, weights, *, compact=False):
+def run_generated_projection(basis, annual_returns, weights, *, compact=False, spending_rule=None):
     """Generated-path contract: four finite Decimal returns >= -100%, no upper cap.
 
     The caller supplies a detached, explicitly mapped Monte Carlo basis. This
@@ -964,10 +964,12 @@ def run_generated_projection(basis, annual_returns, weights, *, compact=False):
         raise ValueError("Generated comparisons require an explicit full-lifestyle plan.")
     if len(annual_returns) != basis["assumption"].final_age_years - basis["assumption"].current_age_years:
         raise ValueError("Generated returns must cover the whole horizon.")
-    return _run_retirement_projection(basis, annual_returns, target_weights=weights, compact=compact)
+    return _run_retirement_projection(basis, annual_returns, target_weights=weights,
+                                      compact=compact, spending_rule=spending_rule)
 
 
-def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None, compact=False):
+def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None, compact=False,
+                               spending_rule=None):
     """Run the shared annual engine from detached inputs; never read live records.
 
     Each supplied row replaces all four returns after that year's spending.
@@ -1017,8 +1019,13 @@ def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None,
         tiers = inputs["annual_tiers"][elapsed] if "annual_tiers" in inputs else tier_amounts(plan, boundary) if plan else {"core": annual_spending * ((Decimal("1") + inflation) ** elapsed), "flexible": Decimal("0")}
         if plan:
             tiers = {tier: amount * spending["fx_rate"] for tier, amount in tiers.items()}
+        decision = None
         if age < assumption.withdrawal_start_age_years:
             tiers = {"core": Decimal("0"), "flexible": Decimal("0")}
+        elif spending_rule is not None:
+            # Only opening holdings and debt are observable at the annual review.
+            decision = spending_rule(age, pools, outstanding_opening_obligation)
+            tiers["flexible"] = decision["budget"]
         spending_required = tiers["core"] + tiers["flexible"]
         if (
             age == assumption.withdrawal_start_age_years
@@ -1082,6 +1089,7 @@ def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None,
         ending_value = ending_assets - outstanding_opening_obligation
         if compact:
             years.append({"ending_value_amount": ending_value,
+                          **({"decision": decision} if decision is not None else {}),
                           "core_shortfall_amount": lifestyle["core_shortfall_amount"],
                           "flexible_resource_shortfall_amount": lifestyle["flexible_resource_shortfall_amount"],
                           "opening_obligation_remaining_amount": outstanding_opening_obligation})
@@ -1102,6 +1110,7 @@ def _run_retirement_projection(basis, annual_returns=(), *, target_weights=None,
         years.append(
             {
                 **lifestyle,
+                **({"decision": decision} if decision is not None else {}),
                 **({"rebalance": rebalance,
                      "source_balances": tuple({**pool, "roles": dict(pool["roles"]), "total_amount": _pool_total(pool)} for pool in pools)} if target_weights is not None else {}),
                 **({"savings_added_amount": savings} if "annual_savings_amount" in inputs else {}),

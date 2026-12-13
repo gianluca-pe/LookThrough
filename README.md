@@ -23,6 +23,9 @@ See [release notes](RELEASE-NOTES.md) for verification and limitations.
   and explicitly adopt a target without automatically following the maximum.
 - Compares current and alternative allocations across 1,000 repeatable USD Monte
   Carlo paths, with streamed progress, printable reports and table equivalents.
+- Tests retirement resilience with fixed, adaptive and Core-only spending. Choose
+  whether Flexible cuts should also protect the final-age goal. See how often
+  Core stays covered, how much Flexible is paid and how long cuts last.
 - Offers named local databases, explicit backup-before-upgrade and JSON backup/restore.
 
 Portfolio values and classifications are manual. Settings can explicitly download

@@ -12,6 +12,7 @@ from app.services.retirement import (
     ROLE_RETURN_FIELDS, _distribute, _pool_total, _role_values, run_generated_projection,
 )
 from app.services.retirement_plans import anniversary, plan_details, tier_amounts
+from app.services.retirement_resilience import LEVELS, PRIORITIES, POLICY_VERSION, Resilience
 
 ROLES = tuple(ROLE_RETURN_FIELDS)
 ZERO = Decimal("0")
@@ -70,9 +71,11 @@ def _log_volatilities(growth):
         return {'equity': q.ln().sqrt(), **FIXED_LOG_VOLATILITIES}
 
 
-def prepare_experiment(basis, summary, flexible):
+def prepare_experiment(basis, summary, flexible, *, resilience='fixed'):
     """Map facts explicitly without changing the reviewed or persisted basis."""
     with localcontext(CONTEXT):
+        if resilience != 'fixed' and resilience not in PRIORITIES:
+            raise MonteCarloValidationError("Choose a resilience priority.")
         if basis["reporting_currency"] != "USD":
             raise MonteCarloValidationError("This risk profile models USD outcomes. Review a USD retirement projection to compare allocations.")
         if not basis["calculation_complete"]:
@@ -123,7 +126,7 @@ def prepare_experiment(basis, summary, flexible):
             annual_volatility = EQUITY_ANNUAL_VOLATILITY if role == 'equity' else (ONE + growth) * (q * (q - ONE)).sqrt()
             profile.append({"role": role, "exposure": EXPOSURES[role], "growth": growth,
                             "volatility": annual_volatility, "log_volatility": log_volatility})
-        return {"basis": candidate, "current_weights": allocation_weights(percentages),
+        return {"basis": candidate, "resilience": resilience, "current_weights": allocation_weights(percentages),
                 "current_percentages": percentages, "recorded_percentages": _distribute(Decimal("100"), recorded),
                 "adjustments": adjustments, "starting_assets": total,
                 "starting_capital": total - basis["opening_negative_cash_amount"], "locked_amount": locked,
@@ -192,6 +195,12 @@ def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COU
         plan = basis["_inputs"]["plan"]
         horizon = plan.final_age_years - plan.current_age_years
         weights = (experiment["current_weights"], alternative)
+        priority = experiment.get('resilience', 'fixed')
+        studies = []
+        if priority != 'fixed':
+            studies = [Resilience(experiment, weights[0])]
+            if alternative != weights[0]:
+                studies.append(Resilience(experiment, alternative))
         samples = [[[] for _ in range(horizon)] for _ in weights]
         counts = [dict(lifestyle=0, core_shortfall=0, lifestyle_and_goal=0) for _ in weights]
         initial_mixes = []
@@ -208,6 +217,8 @@ def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COU
                 core_gap = any(row["core_shortfall_amount"] > 0 for row in rows)
                 funded = not core_gap and not any(row["flexible_resource_shortfall_amount"] > 0 for row in rows) and rows[-1]["opening_obligation_remaining_amount"] == 0
                 counts[index]["lifestyle"] += int(funded)
+                if index < len(studies):
+                    studies[index].record(returns, projection, funded)
                 counts[index]["core_shortfall"] += int(core_gap)
                 counts[index]["lifestyle_and_goal"] += int(funded and projection["final_value_amount"] >= basis["legacy_target_reporting_amount"])
                 for elapsed, row in enumerate(rows):
@@ -225,8 +236,14 @@ def comparison_steps(experiment, alternative_percentages, *, path_count=PATH_COU
                              "nominal": nominal, "real": {name: value / factor for name, value in nominal.items()}})
             results.append({"label": label, "weights": weights[index], "rows": rows, "initial_rebalance": initial_mixes[index],
                             "outcomes": {key: {"count": count, "percent": (Decimal(count) * 100 / path_count).quantize(ONE)} for key, count in counts[index].items()}})
-        yield {'result': {"allocations": results, "path_count": path_count, "model_version": MODEL_VERSION, "seed": SEED,
-                "legacy_real": plan.terminal_legacy_target_amount, "legacy_nominal": basis["legacy_target_reporting_amount"]}}
+        result = {"allocations": results, "path_count": path_count, "model_version": MODEL_VERSION, "seed": SEED,
+                  "legacy_real": plan.terminal_legacy_target_amount, "legacy_nominal": basis["legacy_target_reporting_amount"]}
+        if studies:
+            mixes = [study.summary() for study in studies]
+            result['resilience'] = {'priority': priority, 'label': PRIORITIES[priority],
+                                    'version': POLICY_VERSION, 'levels': LEVELS,
+                                    'mixes': mixes if len(mixes) == 2 else mixes * 2}
+        yield {'result': result}
 
 
 def inspect_path(experiment, alternative_percentages, path_number):
@@ -243,5 +260,7 @@ def inspect_path(experiment, alternative_percentages, path_number):
             for elapsed, row in enumerate(projection["years"]):
                 rows.append({**row, "ending_age": row["age"] + 1,
                              "ending_value_today": row["ending_value_amount"] / (1 + plan.core_inflation_decimal) ** (elapsed + 1)})
+            if experiment.get('resilience', 'fixed') != 'fixed':
+                projection['resilience_years'] = Resilience(experiment, weights).inspect(returns, projection)
             paths.append({**projection, "years": rows})
         return paths

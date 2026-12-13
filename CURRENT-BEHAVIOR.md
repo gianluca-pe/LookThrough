@@ -235,6 +235,51 @@ process-local cache speeds repeated inspection; source changes require fresh rev
 There is no persistent run archive. Model and draw versions identify repeatable
 calculations; stored policy versions and schema revisions govern data compatibility.
 
+### Retirement resilience
+
+Before running a comparison, choose **Fixed spending only** (the default),
+**Protect Core** or **Protect Core and the final-age goal**. Either priority adds
+two strategies for each allocation alongside the existing fixed-spending result.
+Every strategy sees the same 1,000 market sequences. Core only sets Flexible to
+zero throughout retirement. Adaptive spending changes only the Flexible budget.
+The analysis never modifies the reviewed target or adopted plan.
+
+At the beginning of each withdrawal year, the adaptive rule considers 100%, 75%,
+50%, 25% and zero of that year's original inflation-adjusted Flexible budget.
+It tests holding each level for the remaining retirement, using the portfolio
+at that boundary, access and maturity dates, outstanding obligations, scheduled
+income and entered nominal role growth rates. Each mix uses its own weights.
+Protect Core allows a zero ending balance. The second priority requires the
+entered final-age capital goal in the forecast. Both report actual simulated
+goal attainment independently of any spending gaps.
+
+For fully accessible capital the required opening balance is the year's Core
+and candidate Flexible spending less income, plus the next nonnegative capital
+requirement discounted by one year of rebalanced growth. The terminal requirement
+is the selected reserve. While assets are locked the forecast rolls them forward
+at entered role returns and rebalances only accessible capital until unlock.
+Future simulated returns never enter the decision. Realized payments then use
+the shared annual engine and that path's market returns.
+
+Start at 100%. Cut immediately to the highest supported level, falling back to
+zero if Core itself is underfunded or the reserve is unreachable. Restore one
+25-point step after two consecutive reviews support at least the next level.
+A cut, a restoration or a review without room to increase resets that count.
+The policy can still leave Core short. Zero Flexible makes all strategies coincide.
+
+Core coverage means every Core payment succeeded. A voluntary cut misses the
+original lifestyle even if the reduced budget was paid. Average annual Flexible
+is the mean share actually paid across all retirement years and paths times the
+original real target. Recovery measures a return to the full budget at least
+once after a cut. Its denominator and the median longest consecutive cut duration
+use only paths with cuts. The age table counts policy levels, including years
+with involuntary shortfalls. The report replays the selected path's decisions,
+payments, gaps and balances. The original capital charts describe fixed spending.
+
+The signed run and cache include priority and rule version `quarters-v1`.
+Existing v3 links without a priority use fixed spending. Results remain temporary
+and printable. No database or backup-format migration is required.
+
 ## Local boundary
 
 Waitress binds only to 127.0.0.1; Host validation accepts localhost/127.0.0.1 with a

@@ -96,6 +96,13 @@ node tests/databases_browser.cjs
 node tests/monte_carlo_browser.cjs
 ```
 
+The Monte Carlo browser check selects legacy protection by keyboard, exercises
+the full streamed run, checks the annual policy counts against the path count,
+compares the results and report, then runs Protect Core with zero Flexible
+without JavaScript. Keep its output and the synthetic `/tmp/lt-mc-*.png` captures
+for verification. `tests/test_retirement_resilience.py` exercises priority,
+recovery timing, access restrictions, cash flows, zero targets and signed reports.
+
 For the 43-year Monte Carlo calculation benchmark, compare the same synthetic
 portfolio with two sources and with each source split ten ways:
 

@@ -1,0 +1,61 @@
+{% macro frequency(item) -%}
+<strong>{{ item.share|percentage_amount }}%</strong> <span class="meta">{{ item.count|money_amount(0) }} paths</span>
+{%- endmacro %}
+{% set study = result.resilience %}
+<section class="card" id="mc-resilience" data-priority="{{ study.priority }}">
+<h2>Retirement resilience</h2>
+<p><strong>{{ study.label }}</strong> · Flexible target USD {{ experiment.basis.plan.flexible_amount|money_amount }} per year in today's money.</p>
+<p>Each strategy faces the same {{ result.path_count|money_amount(0) }} market paths. Fixed spending attempts your entire budget. Adaptive spending can cut Flexible. Core only sets Flexible to zero from the start.</p>
+{% if not experiment.basis.plan.flexible_amount %}
+<p class="notice">Flexible is zero. All three strategies test Core alone.</p>
+{% endif %}
+{% for mix in study.mixes %}
+<h3>{{ result.allocations[loop.index0].label }}</h3>
+<div class="table-wrap"><table class="data resilience-strategies">
+<thead><tr><th scope="col">Outcome</th>{% for strategy in mix.strategies %}<th scope="col" class="num">{{ strategy.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for key, label in [('core','Core covered every year'),('full','Original lifestyle funded every year'),('goal','Final-age goal met')] %}
+<tr><th scope="row">{{ label }}</th>
+{% for strategy in mix.strategies %}
+<td class="num">{{ frequency(strategy[key]) }}
+{% if key == 'core' %}<meter aria-hidden="true" min="0" max="{{ result.path_count }}" value="{{ strategy.core.count }}"></meter>{% endif %}</td>
+{% endfor %}</tr>
+{% endfor %}
+<tr><th scope="row">Average Flexible paid per year (today’s USD)</th>
+{% for strategy in mix.strategies %}
+<td class="num"><strong>{{ strategy.annual_paid|money_amount }}</strong>
+{% if strategy.flexible_share is not none %}<span class="meta">{{ strategy.flexible_share|percentage_amount }}% of target</span>{% endif %}</td>
+{% endfor %}</tr>
+</tbody></table></div>
+{% if mix.fixed_gaps %}
+<p>Adaptive spending avoided a Core shortfall in <strong>{{ mix.rescued }} of the {{ mix.fixed_gaps }}</strong> paths where fixed spending fell short on Core.</p>
+{% else %}<p>Fixed spending covered Core on every path.</p>{% endif %}
+{% endfor %}
+<p class="hint">Any cut counts as missing the original lifestyle. The final-age goal measures ending capital independently of spending. Average Flexible includes every retirement year on every path, including years with shortages.</p>
+{% if experiment.basis.plan.flexible_amount %}
+<h3>How often would you cut back?</h3>
+<div class="table-wrap"><table class="data mc-outcomes">
+<caption>Adaptive budget decisions across all paths. The last two rows cover only paths with cuts.</caption>
+<thead><tr><th scope="col">Flexible budget</th>{% for a in result.allocations %}<th scope="col" class="num">{{ a.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for key, label in [('never_cut','Never reduced'),('cut','Reduced at least once'),('halved','Cut by half or more'),('suspended','Suspended entirely'),('restored','Returned to full budget at least once after a cut')] %}
+<tr><th scope="row">{{ label }}</th>{% for mix in study.mixes %}
+<td class="num">{% if mix[key] %}{{ frequency(mix[key]) }}{% else %}—{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+<tr><th scope="row">Median longest stretch below full budget</th>{% for mix in study.mixes %}
+<td class="num">{% if mix.median_streak is not none %}{{ mix.median_streak|money_amount(none) }} years{% else %}—{% endif %}</td>{% endfor %}</tr>
+</tbody></table></div>
+<p class="hint">A cut lowers the planned budget. A shortage means the assets available could not pay it. A path can include both. A dash means there were no cuts to recover from.</p>
+<details class="disclosure"><summary>See the budget levels by age</summary>
+{% for mix in study.mixes %}
+<div class="table-wrap"><table class="data resilience-levels">
+<caption>{{ result.allocations[loop.index0].label }} · paths at each share of the Flexible target</caption>
+<thead><tr><th scope="col">Age at review</th>{% for level in study.levels %}<th class="num" scope="col">{{ level }}%</th>{% endfor %}</tr></thead>
+<tbody>{% for age, counts in mix.annual.items() %}<tr><th scope="row">{{ age }}</th>
+{% for level in study.levels %}<td class="num">{{ counts[level] }}<meter aria-hidden="true" min="0" max="{{ result.path_count }}" value="{{ counts[level] }}"></meter></td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>{% endfor %}</details>
+{% endif %}
+<details class="disclosure"><summary>How the adaptive rule works</summary>
+{% include 'retirement/_resilience_rule.html' %}
+<p class="meta">Rule version {{ study.version }}</p></details>
+</section>

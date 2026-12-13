@@ -1199,6 +1199,19 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
 .mc-outcomes { min-width:32rem; }
 .mc-frequency { display:block; font:600 1.6rem var(--font-num); margin:.2rem 0; }
 .mc-outcomes td .meta { display:block; }
+#resilience { width:100%; }
+#mc-resilience .num { white-space:normal; }
+#mc-resilience meter { display:block; width:100%; height:.8rem; }
+.resilience-strategies { table-layout:fixed; }
+.resilience-strategies th:first-child { width:32%; }
+.resilience-strategies .meta { display:block; }
+.resilience-strategies tr > :nth-child(3) { background:var(--color-accent-soft, #eaf4ee); }
+@media screen and (max-width:650px) {
+  .resilience-strategies, .resilience-levels { table-layout:fixed; min-width:0; font-size:var(--text-sm); }
+  #mc-resilience table :is(th,td) { padding:6px 3px; overflow-wrap:anywhere; }
+  #mc-resilience table th { text-transform:none; letter-spacing:0; }
+  .resilience-strategies td { font-size:var(--text-xs); }
+}
 .mc-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5rem; }
 .mc-chart-panel { min-width:0; }
 .mc-chart-panel .chart-box { height:20rem; }

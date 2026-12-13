@@ -12,6 +12,7 @@ from app.retirement import _basis_digest, _read_affordability_review, _review_fl
 from app.retirement_forms import MonteCarloForm, MonteCarloAllocationForm, RetirementAffordabilityForm
 from app.services.retirement_affordability import prepare_affordability, solve_affordability
 from app.services.retirement_plans import plan_incomes, adopted_plan
+from app.services.retirement_resilience import POLICY_VERSION
 from app.services.retirement_monte_carlo import (
     MODEL_VERSION, PATH_COUNT, ROLES, MonteCarloValidationError,
     comparison_steps, inspect_path, prepare_experiment, allocation_feedback,
@@ -96,7 +97,8 @@ def _run_steps(experiment, percentages):
     # Every route checks the reviewed source digest before consulting this cache.
     cache, lock = current_app.extensions.setdefault('monte_carlo_summaries', (OrderedDict(), Lock()))
     key = _basis_digest({'version': MODEL_VERSION, 'path_count': PATH_COUNT,
-                         'basis': experiment['basis'], 'percentages': percentages})
+                         'basis': experiment['basis'], 'percentages': percentages,
+                         'resilience': experiment['resilience'], 'policy_version': POLICY_VERSION})
     with lock:
         cached = cache.get(key)
         if cached is not None:
@@ -171,6 +173,9 @@ def _workspace(report=False):
     if payload:
         if not isinstance(payload.get('fields'), dict):
             abort(400)
+        if (payload['fields'].get('resilience', 'fixed') != 'fixed'
+                and payload.get('policy_version') != POLICY_VERSION):
+            abort(400, 'The spending rule changed. Run a fresh comparison.')
         initial.update(payload['fields'])
     # GET includes a fresh CSRF token for the next POST; signed GET inputs are
     # validated separately with CSRF disabled because GET performs no write.
@@ -181,13 +186,15 @@ def _workspace(report=False):
             return render_template('retirement/changed.html', portfolio_name=portfolio.name), 409
         if payload and not valid:
             abort(400, 'The comparison inputs are invalid. Run a new comparison.')
+        if valid:
+            experiment = prepare_experiment(basis, summary, form.flexible_amount.data,
+                                            resilience=form.resilience.data)
         if valid and request.method == 'POST':
-            fields = {name: str(form[name].data) for name in ('flexible_amount', *(role + '_percent' for role in ROLES))}
+            fields = {name: str(form[name].data) for name in ('flexible_amount', 'resilience', *(role + '_percent' for role in ROLES))}
             token = _serializer().dumps({'version': MODEL_VERSION, 'path_count': PATH_COUNT, 'review': review_token,
-                                         'source_digest': digest, 'fields': fields})
+                                         'policy_version': POLICY_VERSION, 'source_digest': digest, 'fields': fields})
             result_url = url_for('monte_carlo.index', run=token)
             if request.headers.get('X-Monte-Carlo-Progress') == '1':
-                experiment = prepare_experiment(basis, summary, form.flexible_amount.data)
                 return _stream_run(experiment, form.percentages(), result_url)
             return redirect(result_url)
     result = None
@@ -195,7 +202,6 @@ def _workspace(report=False):
     path_number = 1
     path_error = None
     if payload:
-        experiment = prepare_experiment(basis, summary, form.flexible_amount.data)
         try:
             result = _run(experiment, form.percentages())
             if report:
