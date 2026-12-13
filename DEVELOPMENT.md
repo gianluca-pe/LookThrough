@@ -96,6 +96,19 @@ node tests/databases_browser.cjs
 node tests/monte_carlo_browser.cjs
 ```
 
+For the 43-year Monte Carlo calculation benchmark, compare the same synthetic
+portfolio with two sources and with each source split ten ways:
+
+```sh
+.venv/bin/python tests/monte_carlo_benchmark.py
+.venv/bin/python tests/monte_carlo_benchmark.py --source-copies 10
+```
+
+Compare the exact outcome counts for each allocation across the two runs.
+Both use the same 1,000 paired market paths. The regression in
+`tests/test_retirement_monte_carlo.py` also checks the individual Core and Flexible
+payments on paths 3 and 4, where a rounding residual previously triggered a shortfall.
+
 Other fixture/check pairs cover affordability, scenarios, funding, FX, ledger and
 backup safety, and decimal upgrades. Read each script's first lines for its port
 and fixture. Browser fixtures may use Flask's development server; normal user

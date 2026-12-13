@@ -55,6 +55,64 @@ def test_proportional_withdrawal_mixed_sources_and_locked_capital():
     assert _pool_total(pools[0]) == _pool_total(pools[1]) == 0
 
 
+# Re-summing rounded shares can underpay or overpay by one Decimal unit.
+# Genuine deficits of that size must survive, even with locked assets present.
+@pytest.mark.parametrize('amount', [
+    D('123.4567890123456789012345671'),
+    D('123.4567890123456789012345679'),
+])
+def test_proportional_payment_and_source_evidence_agree(amount):
+    pools = [pool('a', {'equity': D('120000')}), pool('b', {'equity': D('880000')})]
+    with localcontext(CONTEXT):
+        paid, gap, applications = _consume(pools, amount, 50, proportional=True)
+        assert (paid, gap) == (amount, 0)
+        assert sum(row['amount'] for row in applications) == paid
+        assert all(row['role_amounts']['equity'] == row['amount'] for row in applications)
+
+
+def test_proportional_withdrawal_keeps_real_subcent_gap():
+    pools = [pool('a', {'equity': D('12')}), pool('b', {'equity': D('88')}),
+             pool('locked', {'equity': D('500')}, 51)]
+    with localcontext(CONTEXT):
+        paid, gap, _ = _consume(pools, D('100.0000000000000000000000001'), 50, proportional=True)
+        assert (paid, gap) == (100, D('1e-25'))
+        assert [_pool_total(p) for p in pools] == [0, 0, 500]
+
+
+# In the funded benchmark, false Core gaps on path 3 and a false Flexible
+# gap on path 4 changed the summary when identical sources were subdivided.
+def test_funded_benchmark_path_inspection_and_counts_survive_source_split(app):
+    from retirement_demo import seed_demo
+    from app.models import Portfolio
+    from sqlalchemy import select
+
+    with app.app_context():
+        seed_demo('funded')
+        basis, summary = prepare_affordability(db.session.scalar(select(Portfolio)), inputs(
+            current_age_years=50, withdrawal_start_age_years=52, final_age_years=93,
+            core_amount=D('42000'), inflation_decimal=D('.025'),
+            equity_return_decimal=D('.05'), income_return_decimal=D('.02'),
+            liquidity_return_decimal=D('.01'), alternatives_return_decimal=D('.02')))
+        experiment = prepare_experiment(basis, summary, solve_affordability(basis)['flexible_amount'])
+    alternative = mix('50', '30', '10', '10')
+    for number in (3, 4):
+        current, _ = inspect_path(experiment, alternative, number)
+        assert all(row['core_shortfall_amount'] == row['flexible_resource_shortfall_amount'] == 0
+                   for row in current['years'])
+    original = compare_allocations(experiment, alternative, path_count=4)['allocations']
+    counts = original[0]['outcomes']
+    assert counts['lifestyle']['count'] == 3
+    assert counts['core_shortfall']['count'] == 1
+    inputs_by_source = experiment['basis']['_inputs']
+    inputs_by_source['pools'] = [
+        {**source, 'source_key': f"{source['source_key']}:copy{index}",
+         'roles': {role: value / 10 for role, value in source['roles'].items()}}
+        for source in inputs_by_source['pools'] for index in range(10)
+    ]
+    split = compare_allocations(experiment, alternative, path_count=4)['allocations']
+    assert [a['outcomes'] for a in original] == [a['outcomes'] for a in split]
+
+
 def test_rebalance_exact_deficits_source_conservation_and_unlock():
     pools = [pool('locked', mix('70','0','0','0'), 51), pool('a', mix('0','0','10','0')),
              pool('b', mix('0','0','20','0'))]
@@ -426,7 +484,8 @@ def test_changed_path_count_requires_new_run_without_reinterpreting_link(app, cl
         assert b'path count changed' in result.data
 
 
-def test_previous_risk_model_link_requires_fresh_comparison(app, client, monkeypatch):
+@pytest.mark.parametrize('old_version', ['usd-lognormal-v1-decimal28-polar-mt19937', 'usd-lognormal-v2-preset-equity'])
+def test_previous_risk_model_link_requires_fresh_comparison(app, client, monkeypatch, old_version):
     from app.monte_carlo import _serializer
     with app.app_context():
         seed()
@@ -435,7 +494,7 @@ def test_previous_risk_model_link_requires_fresh_comparison(app, client, monkeyp
     token = parse_qs(urlparse(response.location).query)['run'][0]
     with app.app_context():
         payload = _serializer().loads(token)
-        payload['version'] = 'usd-lognormal-v1-decimal28-polar-mt19937'
+        payload['version'] = old_version
         old_token = _serializer().dumps(payload)
     def fail(*args, **kwargs):
         raise AssertionError('An old risk profile must not silently use the new calibration')

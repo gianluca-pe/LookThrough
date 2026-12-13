@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Mapping
 from types import SimpleNamespace
 
@@ -517,12 +517,20 @@ def _distribute(amount, weights):
     remaining = amount
     allocated = Decimal("0")
     result = dict.fromkeys(weights, Decimal("0"))
-    for index, (key, value) in enumerate(positive):
-        part = remaining if index == len(positive) - 1 else min(remaining, amount * value / total)
+    if not positive:
+        return result
+    for key, value in positive[:-1]:
+        part = min(remaining, amount * value / total)
         result[key] = part
-        # Same ordered Decimal sum; do not rescan all sources for every source.
         allocated += part
         remaining = amount - allocated
+    # A half-even tie can round the residual and then round the sum again.
+    # Retain a guard digit in the final share so the ordered sum reconciles.
+    if allocated + remaining != amount:
+        with localcontext() as context:
+            context.prec += 1
+            remaining = amount - allocated
+    result[positive[-1][0]] = remaining
     return result
 
 
@@ -556,23 +564,18 @@ def _consume(
         return Decimal("0"), Decimal("0"), ()
     remaining = amount
     applications: list[dict[str, object]] = []
-    proportional_taken = Decimal("0")
     eligible = [pool for pool in pools if pool["available_from_age"] <= age and _pool_total(pool) > 0]
     if proportional:
         totals = {index: _pool_total(pool) for index, pool in enumerate(eligible)}
-        allocations = _distribute(min(amount, sum(totals.values(), Decimal("0"))), totals)
+        # Determine coverage from spendable capital before splitting the payment.
+        # Rounding individual shares must never decide whether a path failed.
+        paid = min(amount, sum(totals.values(), Decimal("0")))
+        allocations = _distribute(paid, totals)
     else:
         eligible.sort(key=_pool_order)
     for index, pool in enumerate(eligible):
-        if pool["available_from_age"] > age or _pool_total(pool) <= 0:
-            continue
         applied = allocations[index] if proportional else min(_pool_total(pool), remaining)
         roles = _remove_proportionally(pool, applied)
-        if proportional:
-            proportional_taken += applied
-            remaining = amount - proportional_taken
-        else:
-            remaining -= applied
         if evidence:
             applications.append(
                 {
@@ -585,8 +588,12 @@ def _consume(
                     "role_amounts": roles,
                 }
             )
-        if remaining == 0:
-            break
+        if not proportional:
+            remaining -= applied
+            if remaining == 0:
+                break
+    if proportional:
+        return paid, amount - paid, tuple(applications)
     return amount - remaining, remaining, tuple(applications)
 
 

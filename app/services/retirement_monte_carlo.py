@@ -17,8 +17,8 @@ ROLES = tuple(ROLE_RETURN_FIELDS)
 ZERO = Decimal("0")
 ONE = Decimal("1")
 PATH_COUNT = 1000
-MODEL_VERSION = "usd-lognormal-v2-preset-equity"
-# Preserve the original underlying draws when recalibrating the risk profile.
+MODEL_VERSION = "usd-lognormal-v3-proportional-coverage"
+# Preserve the original market paths across calculation revisions.
 DRAW_VERSION = "usd-lognormal-v1-decimal28-polar-mt19937"
 SEED = 53001
 CONTEXT = Context(prec=28, rounding=ROUND_HALF_EVEN)

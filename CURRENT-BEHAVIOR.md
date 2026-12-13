@@ -185,7 +185,7 @@ checks do not run simulations, change a plan or normalize allocations. CSRF stil
 applies. Without JavaScript, the displayed total reflects the rendered fields and
 Run comparison validates edits and returns updated totals with linked errors.
 
-Risk model v2 uses user-entered nominal compound growth, fixed inflation, annual
+Comparison model v3 retains v2's user-entered nominal compound growth, fixed inflation, annual
 independent correlated normal log-return shocks and no upper-return clipping.
 Equity annual-return volatility is 16.3%, converted to log volatility consistently
 with entered growth. Income and Alternatives use illustrative 6% and 16% log-return
@@ -214,6 +214,15 @@ available assets rebalance before returns. Locked holdings cannot be traded: def
 are calculated against the total including locked holdings, and available money fills
 them proportionally when the target is infeasible. Working savings enter at year-end.
 The shared annual engine and exact tests define the detailed source/date boundaries.
+
+For each proportional withdrawal, the engine first takes the lesser of the amount
+needed and the capital available at that step. Only the uncovered remainder counts
+as a shortfall, including any genuine sub-cent gap. Earlier comparisons could count
+rounding residue from splitting a payment across sources as a failed path. Version 3
+also retains a guard digit when needed to reconcile the last share. The market
+draws and seed are unchanged. Run older comparisons again from Retirement to get
+corrected frequencies. Earlier signed run links require a fresh comparison.
+This change requires no database or backup migration.
 
 Results separate full-lifestyle funding, Core shortfalls and the final-age goal;
 percentile charts are distributions, not individual paths. Printable tables and paired
