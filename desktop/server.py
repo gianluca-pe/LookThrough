@@ -24,10 +24,10 @@ def exclusive(folder):
 
 
 @contextmanager
-def serve(folder):
+def serve(folder, backups):
     from app import create_app
     application = create_app({
-        "INSTANCE_PATH": str(folder), "MAC_APP": True,
+        "INSTANCE_PATH": str(folder), "MAC_APP": True, "MAC_BACKUPS": backups,
         "SESSION_COOKIE_SAMESITE": "Strict",
     })
     token = token_hex(32)

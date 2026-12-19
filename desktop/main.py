@@ -33,6 +33,8 @@ def menu(app):
         (TITLE, [(f"Quit {TITLE}", "terminate:", "q")]),
         ("File", [("Choose Database", "choose:", "o"),
                   ("Import Database…", "importDatabase:", "i"),
+                  ("Choose Additional Backup Folder…", "backupLocation:", ""),
+                  ("Disable Additional Backups", "stopAdditional:", ""),
                   ("Show Data Folder", "showFolder:", ""), ("Print…", "printPage:", "p"),
                   ("Close", "performClose:", "w")]),
         ("Edit", [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"),
@@ -93,6 +95,33 @@ class Desktop(NSObject):
         self.main.window().makeKeyAndOrderFront_(None)
         self.main.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(self.origin + "/")))
 
+    def backupLocation_(self, sender):
+        panel = Mac.NSOpenPanel.openPanel()
+        panel.setCanChooseFiles_(False)
+        panel.setCanChooseDirectories_(True)
+        panel.setCanCreateDirectories_(True)
+        panel.setPrompt_("Use Folder")
+        panel.setMessage_("Keep one additional ZIP per opened database here. "
+                          "These files contain financial data and are not encrypted. "
+                          "A synced folder may upload them. Choose a private location.")
+        if panel.runModal() == Mac.NSModalResponseOK:
+            try:
+                self.backups.configure(Path(panel.URL().path()))
+            except (OSError, ValueError):
+                alert("Could not set backup location", "Choose a writable folder outside the data folder.")
+                return
+            if self.backups.errors:
+                alert("Some copies are pending", "Reopen Settings & backup to check each database.")
+            else:
+                alert("Additional backups enabled", "Open Settings & backup to see the folder.")
+
+    def stopAdditional_(self, sender):
+        try:
+            self.backups.configure(None)
+            alert("Additional copies disabled", "Local backups continue. Existing extra copies are unchanged.")
+        except OSError:
+            alert("Could not disable additional copies", "Check data folder permissions.")
+
     def showFolder_(self, sender):
         Mac.NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(self.folder)))
 
@@ -102,7 +131,7 @@ class Desktop(NSObject):
         panel.setTitle_("Import a database from a stopped installation or a recovery copy")
         panel.setCanChooseDirectories_(False)
         panel.setResolvesAliases_(False)
-        panel.setAllowedFileTypes_(["sqlite3", "sqlite", "db"])
+        panel.setAllowedFileTypes_(["sqlite3", "sqlite", "db", "zip"])
         if panel.runModal() == Mac.NSModalResponseOK:
             return Path(panel.URL().path())
 
@@ -262,7 +291,11 @@ def main():
             delegate.resources = resources
             try:
                 resources.enter_context(exclusive(folder))
-                origin, token = resources.enter_context(serve(folder))
+                from desktop.backups import Backups
+                from Foundation import NSBundle
+                build = NSBundle.mainBundle().objectForInfoDictionaryKey_("CFBundleVersion")
+                delegate.backups = Backups(folder, str(build or "source"))
+                origin, token = resources.enter_context(serve(folder, delegate.backups))
                 delegate.start(origin, token)
             except Exception as error:
                 if verify:

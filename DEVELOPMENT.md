@@ -243,3 +243,12 @@ fixture's USD 100 goal and USD 33,037.16 annual Flexible input. The sample
 splits the same capital across more sources and different spending buckets,
 so its own deterministic maximum differs. The fixed strategy should still
 match the benchmark under the same explicit spending and allocation inputs.
+
+Mac backup verification runs inside the same packaged acceptance test.
+Review the rotation dates in checks.json and the backups screenshot.
+The test uses a simulated build change, dated price edits, an unavailable
+destination followed by reconnection, ZIP recovery under a new name and
+a truncated archive. Bump CFBundleVersion for each new build to trigger
+the pre-update snapshot. Snapshot creation uses SQLite online backup,
+validation and SHA-256 verification before atomic replacement. Allow
+temporary space for an uncompressed database and staged archives.

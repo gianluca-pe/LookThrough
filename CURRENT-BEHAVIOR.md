@@ -374,3 +374,21 @@ versions still require explicit upgrade. See the README for rollback.
 Only verification mode creates sample files in a temporary directory.
 The original browser launchers, schema, backup format, calculations and
 manual public FX behavior are unchanged.
+
+### Automatic Mac backups (build 3)
+
+On first opening a database and after POST requests, the Mac app checks
+for changes. Settings also checks for pending work. A changed SQLite
+snapshot replaces latest.zip. At the next changed local calendar day,
+Latest becomes Previous. The outgoing Previous seeds Weekly and replaces
+it when the two snapshot dates are at least seven days apart. Idle days
+create no files. The first build records a marker. A subsequent build
+change also preserves the opening snapshot in before.zip. The limit is
+four ZIPs per database filename, excluding temporary workspace, manual
+exports and separate import and schema upgrade recovery files.
+
+The optional folder starts disabled. Choosing a folder creates a unique
+subfolder for the latest copy of each database opened in this session
+and on future opens. A failed copy warns the user and leaves committed
+edits intact. Recovery verifies the ZIP contents and follows the existing
+SQLite import process, including its independent recovery copy.

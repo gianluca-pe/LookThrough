@@ -61,6 +61,26 @@ For build and verification instructions see [Development](DEVELOPMENT.md#mac-bet
 Use ⌘O for the chooser, ⌘P for printing, ⌘W to close a report and ⌘Q to quit.
 Quit before replacing the app. Keep the prior app until you verify the update.
 
+### Automatic Mac backups
+
+Open **Settings & backup** for dates, sizes, total local storage and any
+warnings. No account or iCloud setup is needed. The app keeps up to four
+compressed ZIPs per database. Same-day edits refresh Latest. Older copies
+cover the previous day with changes, a weekly point and the state before
+a later app build first opens the file. Separate import and schema upgrade
+recovery files remain available and count toward the displayed local total.
+
+For protection if the Mac fails, choose **File → Choose Additional Backup
+Folder…** on a separate drive. This optional location gets one current ZIP
+per opened database. Files contain private data in unencrypted form.
+Choosing a synced folder may upload them. Reconnect an unavailable drive
+and reopen Settings to retry. Disabling or changing locations leaves
+earlier copies in place.
+
+To recover, choose **File → Show Data Folder**, then look under
+`automatic-backups/<database filename>/`. Use **File → Import Database…**
+to open a ZIP under a new name. Check the restored portfolio before switching.
+
 ### Roll back
 
 To undo an import or upgrade, import a file from import-backups or

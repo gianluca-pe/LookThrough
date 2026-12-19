@@ -28,6 +28,21 @@ def _version(path):
 
 def import_database(source: Path, folder: Path, stem: str):
     """Publish independent verified files, recovery first. Never overwrite."""
+    if source.suffix.lower() == ".zip":
+        from zipfile import ZipFile
+        from desktop.backups import metadata
+        with tempfile.TemporaryDirectory(prefix=".recover-", dir=folder) as stage:
+            extracted = Path(stage) / "Portfolio.sqlite3"
+            try:
+                info = metadata(source)
+                with ZipFile(source) as archive, archive.open(extracted.name) as reader:
+                    with extracted.open("xb") as writer:
+                        shutil.copyfileobj(reader, writer)
+                if fingerprint(extracted) != info["digest"]:
+                    raise ValueError("Invalid checksum")
+            except Exception as error:
+                raise DatabaseError("Could not verify this backup. Try another copy or check free space.") from error
+            return import_database(extracted, folder, stem)
     name = new_filename(stem)
     if source.parent.resolve() == folder.resolve():
         raise DatabaseError("This file is already in the data folder. Open it in the chooser.")

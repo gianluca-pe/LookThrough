@@ -101,9 +101,20 @@ class DatasetDispatcher:
                         'DATASET_FILENAME': filename,
                         'DATASET_PATH': str(file_path),
                     })
+                    backups = application.config.get("MAC_BACKUPS")
+                    if backups:
+                        backups.check(file_path)
+
+                        @application.after_request
+                        def backup_changes(response):
+                            if request.method == "POST":
+                                backups.check(file_path)
+                            return response
+
                     @application.context_processor
                     def dataset_context():
-                        return {'dataset_filename': filename, 'dataset_path': str(file_path), 'database_chooser_url': '/'}
+                        return {'dataset_filename': filename, 'dataset_path': str(file_path), 'database_chooser_url': '/',
+                                'backup_warning': backups.errors.get(file_path) if backups else None}
 
                     @application.errorhandler(CSRFError)
                     def form_expired(error):

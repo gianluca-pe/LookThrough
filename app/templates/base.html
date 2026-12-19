@@ -81,6 +81,9 @@
       {% endif %}
     {% endwith %}
 
+    {% if backup_warning and request.endpoint != "maintenance.settings" %}
+    <p class="flash flash-error" role="alert">{{ backup_warning }} <a href="{{ url_for('maintenance.settings') }}#automatic-backups">Check backups</a></p>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>

@@ -341,6 +341,62 @@ def exercise(delegate, evidence):
             assert fingerprint(folder / "Recovered.sqlite3") == fingerprint(external) == original
             record("transfer_cancel_reject_copy_recover")
 
+            from datetime import datetime
+            from desktop.backups import metadata
+            manager = delegate.backups
+            manager.clock = lambda: datetime(2026, 9, 1)
+            js("document.querySelector('[aria-label*=Imported]').click()")
+            wait("document.querySelector('.headline')")
+            current = js("location.pathname.split('/').slice(0,3).join('/')")
+            navigate(current + "/settings", "#automatic-backups")
+            slots = manager.folder(imported)
+            latest = slots / "latest.zip"
+            assert latest.stat().st_size < imported.stat().st_size
+            manager.build = "test-update"
+            manager.seen.clear()
+            manager.check(imported)
+            original_zip = fingerprint(latest)
+            assert fingerprint(slots / "before.zip") == original_zip
+            extra = evidence / "Drive"
+            extra.mkdir()
+            manager.configure(extra)
+            mirror = manager.destination()
+            assert fingerprint(mirror / "Imported.sqlite3.zip") == original_zip
+            for day in range(2, 14):
+                manager.clock = lambda: datetime(2026, 9, day)
+                if day == 12:
+                    extra.rename(evidence / "Unplugged")
+                js(f"""window.posted=false;void fetch('{current}/values/price', {{
+                    method:'POST',body:new URLSearchParams({{
+                    csrf_token:document.querySelector('[name=csrf_token]').value,
+                    instrument_id:'1',effective_date:'2026-09-{day:02}',currency_code:'USD',
+                    price_amount:'{day}.123456'}})}}).then(r=>window.posted=r.redirected)""")
+                wait("window.posted")
+                assert len(list(slots.glob("*.zip"))) <= 4
+                if day == 12:
+                    assert imported in manager.errors
+                    (evidence / "Unplugged").rename(extra)
+            assert imported not in manager.errors
+            assert fingerprint(latest) == fingerprint(mirror / "Imported.sqlite3.zip")
+            assert fingerprint(slots / "before.zip") == original_zip
+            times = {p.stem: metadata(p, True)["time"][:10] for p in slots.glob("*.zip")}
+            assert times == {"latest": "2026-09-13", "previous": "2026-09-12",
+                             "weekly": "2026-09-08", "before": "2026-09-01"}, times
+            manager.configure(None)
+            js("location.reload()")
+            wait("document.querySelectorAll('#automatic-backups dt').length === 4")
+            js("document.querySelector('#automatic-backups').scrollIntoView()")
+            capture("backups")
+            record("rotation", times)
+            transfer(latest, "FromZIP")
+            wait("document.querySelector('[aria-label*=FromZIP]')")
+            assert fingerprint(folder / "FromZIP.sqlite3") == metadata(latest)["digest"]
+            damaged = evidence / "broken.zip"
+            damaged.write_bytes(latest.read_bytes()[:500])
+            transfer(damaged, "Broken")
+            assert notices.pop() == "Import stopped" and not (folder / "Broken.sqlite3").exists()
+            record("zip_recovery")
+
             def plain_view():
                 config = delegate.configuration.copy()
                 config.defaultWebpagePreferences().setAllowsContentJavaScript_(False)

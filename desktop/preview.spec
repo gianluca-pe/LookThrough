@@ -14,5 +14,5 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=False)
 coll = COLLECT(exe, a.binaries, a.datas, name=name)
 app = BUNDLE(coll, name=name + '.app', bundle_identifier='local.lookthrough.mac',
              icon=str(root / 'build/preview.icns'),
-             info_plist={'CFBundleVersion': '2', 'CFBundleShortVersionString': '1.0.0', 'NSHighResolutionCapable': True, 'CFBundleDisplayName': name,
+             info_plist={'CFBundleVersion': '3', 'CFBundleShortVersionString': '1.0.0', 'NSHighResolutionCapable': True, 'CFBundleDisplayName': name,
                          'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}})
