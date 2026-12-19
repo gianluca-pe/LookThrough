@@ -4,7 +4,7 @@
 {% block content %}
 <div class="retirement-report mc-report">
 <p class="lede">A comparison under the reviewed assumptions, using {{ result.path_count|money_amount(0) }} paired market paths.</p>
-<p>Use {% if config.WEB_TRIAL %}File → Print (⌘P){% else %}your browser's Print command{% endif %} to print or save a local PDF. <a href="{{ url_for('monte_carlo.index', run=run_token) }}">Back to this comparison</a></p>
+<p>Use {% if config.MAC_APP %}File → Print (⌘P){% else %}your browser's Print command{% endif %} to print or save a local PDF. <a href="{{ url_for('monte_carlo.index', run=run_token) }}">Back to this comparison</a></p>
 <section class="card"><h2>Reviewed assumptions</h2>{% include 'retirement/_monte_carlo_assumptions.html' %}
 <p>Final-age goal: USD {{ result.legacy_real|money_amount }} in today's money = USD {{ result.legacy_nominal|money_amount }} nominal.</p>
 <p>Starting assets: USD {{ experiment.starting_assets|money_amount }} · Opening cash obligations: USD {{ basis.opening_negative_cash_amount|money_amount }} · Projects excluded: USD {{ basis.projects_included_amount|money_amount }}{% if basis.projects_missing_count %} ({{ basis.projects_missing_count }} Project values missing){% endif %}.</p>

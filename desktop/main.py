@@ -1,19 +1,20 @@
-"""Finder entry point for the synthetic Mac preview."""
+"""Finder entry point for the Mac app."""
 from contextlib import ExitStack
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import traceback
 
 import AppKit as Mac
-from Foundation import NSObject, NSURL, NSURLRequest
+from Foundation import NSMutableURLRequest, NSObject, NSURL, NSURLRequest
 import objc
 import WebKit as WK
 
 from desktop.server import exclusive, serve
 
-TITLE = "LookThrough Web Preview"
+TITLE = "LookThrough"
 
 
 def alert(title, message, retry=False):
@@ -30,7 +31,9 @@ def menu(app):
     bar = Mac.NSMenu.alloc().init()
     for label, actions in (
         (TITLE, [(f"Quit {TITLE}", "terminate:", "q")]),
-        ("File", [("Choose Database", "choose:", "o"), ("Print…", "printPage:", "p"),
+        ("File", [("Choose Database", "choose:", "o"),
+                  ("Import Database…", "importDatabase:", "i"),
+                  ("Show Data Folder", "showFolder:", ""), ("Print…", "printPage:", "p"),
                   ("Close", "performClose:", "w")]),
         ("Edit", [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"),
                   ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
@@ -46,18 +49,20 @@ def menu(app):
     app.setMainMenu_(bar)
 
 
-class Preview(NSObject):
+class Desktop(NSObject):
     """Retain the WebKit delegates and windows until AppKit terminates."""
 
     @objc.python_method
-    def start(self, origin):
+    def start(self, origin, token):
         self.origin = origin
         self.windows = []
         self.configuration = WK.WKWebViewConfiguration.new()
         self.configuration.setWebsiteDataStore_(WK.WKWebsiteDataStore.nonPersistentDataStore())
         self.configuration.preferences().setTabFocusesLinks_(True)
         self.main = self.new_window(self.configuration)
-        self.choose_(None)
+        launch = NSMutableURLRequest.requestWithURL_(NSURL.URLWithString_(origin + "/_launch"))
+        launch.setValue_forHTTPHeaderField_(token, "X-LookThrough")
+        self.main.loadRequest_(launch)
 
     @objc.python_method
     def new_window(self, config):
@@ -69,7 +74,7 @@ class Preview(NSObject):
             frame, style, Mac.NSBackingStoreBuffered, False)
         window.setReleasedWhenClosed_(False)
         window.setDelegate_(self)
-        window.setTitle_(TITLE + (" · Report" if self.windows else " · Synthetic data"))
+        window.setTitle_(TITLE + (" · Report" if self.windows else " · Mac Beta 1"))
         window.setContentMinSize_(Mac.NSMakeSize(400, 380))
         view = WK.WKWebView.alloc().initWithFrame_configuration_(frame, config)
         view.setNavigationDelegate_(self)
@@ -77,6 +82,8 @@ class Preview(NSObject):
         view.setAllowsBackForwardNavigationGestures_(True)
         window.setContentView_(view)
         window.center()
+        if not self.windows and "--verify" not in sys.argv:
+            window.setFrameAutosaveName_("LookThroughMain")
         self.windows.append(window)
         window.makeKeyAndOrderFront_(None)
         window.makeFirstResponder_(view)
@@ -85,6 +92,64 @@ class Preview(NSObject):
     def choose_(self, sender):
         self.main.window().makeKeyAndOrderFront_(None)
         self.main.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(self.origin + "/")))
+
+    def showFolder_(self, sender):
+        Mac.NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(self.folder)))
+
+    @objc.python_method
+    def pick_database(self):
+        panel = Mac.NSOpenPanel.openPanel()
+        panel.setTitle_("Import a database from a stopped installation or a recovery copy")
+        panel.setCanChooseDirectories_(False)
+        panel.setResolvesAliases_(False)
+        panel.setAllowedFileTypes_(["sqlite3", "sqlite", "db"])
+        if panel.runModal() == Mac.NSModalResponseOK:
+            return Path(panel.URL().path())
+
+    @objc.python_method
+    def confirm_import(self, source):
+        import re
+        panel = Mac.NSAlert.alloc().init()
+        panel.setMessageText_("Copy this database into LookThrough?")
+        panel.setInformativeText_(
+            f"{source}\n\nQuit the source app or server first. Keep the original for rollback. "
+            "LookThrough verifies both a working copy and a separate recovery copy. "
+            "After import, edit only the new working copy.\n\nNew database name without extension")
+        field = Mac.NSTextField.alloc().initWithFrame_(Mac.NSMakeRect(0, 0, 320, 26))
+        stem = re.sub("[^A-Za-z0-9 _-]", "-", source.stem).lstrip(" _-")[:55] or "Portfolio"
+        if (self.folder / (stem + ".sqlite3")).exists():
+            stem += " copy"
+        field.setStringValue_(stem)
+        panel.setAccessoryView_(field)
+        panel.window().setInitialFirstResponder_(field)
+        panel.addButtonWithTitle_("Import Copy")
+        panel.addButtonWithTitle_("Cancel").setKeyEquivalent_("\x1b")
+        if panel.runModal() == Mac.NSAlertFirstButtonReturn:
+            return str(field.stringValue()).strip()
+
+    @objc.python_method
+    def notify_import(self, title, message):
+        alert(title, message)
+
+    def importDatabase_(self, sender):
+        from desktop.transfer import import_database, DatabaseError
+        source = self.pick_database()
+        if source is None:
+            return
+        stem = self.confirm_import(source)
+        if stem is None:
+            return
+        try:
+            backup = import_database(source, self.folder, stem)
+        except (DatabaseError, OSError, sqlite3.Error) as error:
+            message = str(error) if isinstance(error, DatabaseError) else (
+                "Check the filename, folder permissions and available disk space, then try again.")
+            self.notify_import("Import stopped", message)
+            return
+        self.choose_(None)
+        self.notify_import("Imported " + stem + ".sqlite3",
+                           f"Choose the new file to continue. Your original is unchanged. "
+                           f"Recovery copy saved in\n{backup}")
 
     def printPage_(self, sender):
         window = Mac.NSApp.keyWindow() or self.windows[-1]
@@ -177,7 +242,7 @@ def main():
     os.umask(0o077)
     app = Mac.NSApplication.sharedApplication()
     app.setActivationPolicy_(Mac.NSApplicationActivationPolicyRegular)
-    delegate = Preview.alloc().init()
+    delegate = Desktop.alloc().init()
     app.setDelegate_(delegate)
     menu(app)
     app.activateIgnoringOtherApps_(True)
@@ -186,22 +251,26 @@ def main():
         evidence = Path(tempfile.mkdtemp(prefix="lt-web-e2e-", dir="/tmp")).resolve()
         print(f"Evidence: {evidence}", flush=True)
         folder = evidence / "Preview data"
+        from desktop.samples import prepare_samples
+        folder.mkdir()
+        prepare_samples(folder)
     else:
         folder = Path.home() / "Library" / "Application Support" / TITLE
     while True:
         with ExitStack() as resources:
+            delegate.folder = folder
             delegate.resources = resources
             try:
                 resources.enter_context(exclusive(folder))
-                origin = resources.enter_context(serve(folder))
-                delegate.start(origin)
+                origin, token = resources.enter_context(serve(folder))
+                delegate.start(origin, token)
             except Exception as error:
                 if verify:
                     raise
                 traceback.print_exc()
-                message = ("Another preview is running. Close it before retrying."
+                message = ("Another copy of LookThrough is running. Close it before retrying."
                            if isinstance(error, BlockingIOError) else
-                           f"Check free space and write access to {folder}, then reopen the preview. "
+                           f"Check free space and write access to {folder}, then reopen LookThrough. "
                            f"Existing files are preserved. ({type(error).__name__})")
                 if alert("LookThrough could not start", message, retry=True):
                     continue

@@ -83,7 +83,10 @@ def exercise(delegate, evidence):
                 event = Mac.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(
                     Mac.NSEventTypeKeyDown, (0, 0), flags, 0, window.windowNumber(), None,
                     char, char, False, code)
-                Mac.NSApp.sendEvent_(event)
+                if flags == Mac.NSEventModifierFlagCommand:
+                    assert Mac.NSApp.mainMenu().performKeyEquivalent_(event)
+                else:
+                    Mac.NSApp.sendEvent_(event)
             native(send)
 
         try:
@@ -97,8 +100,10 @@ def exercise(delegate, evidence):
                     conn.request("GET", "/health", headers={"Host": host})
                     assert conn.getresponse().status == expected
             with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
-                conn.request("POST", "/databases/open")
-                assert conn.getresponse().status == 400
+                conn.request("GET", "/")
+                assert conn.getresponse().status == 403
+            js("void fetch('/databases/open',{method:'POST'}).then(r=>window.csrfStatus=r.status)")
+            wait("window.csrfStatus === 400")
             record("host_and_csrf")
             # Only target a second, disposable loopback listener.
             from socket import socket
@@ -298,6 +303,44 @@ def exercise(delegate, evidence):
             assert inspect_database(folder, "Older.sqlite3").revision == HEAD
             record("upgrade_and_recovery")
 
+            # Drive the native menu action with disposable panel responses.
+            from app.services.local_databases import fingerprint
+            import shutil
+            external = evidence / "Original.sqlite3"
+            shutil.copyfile(folder / "B - Missing and stale.sqlite3", external)
+            original = fingerprint(external)
+            notices = []
+            delegate.notify_import = lambda title, message: notices.append(title)
+
+            def transfer(path, stem):
+                delegate.pick_database = lambda: path
+                delegate.confirm_import = lambda source: stem
+                native(lambda: delegate.importDatabase_(None))
+
+            transfer(external, None)
+            assert not notices and not (folder / "import-backups").exists()
+            bad = evidence / "Unrelated.db"
+            bad.write_bytes(b"unrelated")
+            transfer(bad, "Rejected")
+            assert notices.pop() == "Import stopped" and not (folder / "Rejected.sqlite3").exists()
+            journal = external.with_name(external.name + "-journal")
+            journal.write_bytes(b"pending")
+            transfer(external, "Pending")
+            assert notices.pop() == "Import stopped" and not (folder / "Pending.sqlite3").exists()
+            journal.unlink()
+            transfer(external, "Imported")
+            wait("document.querySelector('[aria-label*=Imported]')")
+            imported = folder / "Imported.sqlite3"
+            saved, = (folder / "import-backups").glob("*.sqlite3")
+            assert fingerprint(imported) == fingerprint(saved) == original
+            assert not saved.samefile(imported) and not external.samefile(imported)
+            transfer(external, "Imported")
+            assert notices.pop() == "Import stopped" and fingerprint(imported) == original
+            transfer(saved, "Recovered")
+            wait("document.querySelector('[aria-label*=Recovered]')")
+            assert fingerprint(folder / "Recovered.sqlite3") == fingerprint(external) == original
+            record("transfer_cancel_reject_copy_recover")
+
             def plain_view():
                 config = delegate.configuration.copy()
                 config.defaultWebpagePreferences().setAllowsContentJavaScript_(False)
@@ -312,6 +355,7 @@ def exercise(delegate, evidence):
             record("plain_select")
             record("passed")
             key("q", 12, Mac.NSEventModifierFlagCommand)
+            sleep(2)
             raise AssertionError("Command-Q did not terminate")
 
         except Exception:

@@ -1,4 +1,4 @@
-"""Mac preview acceptance. Only generated databases and isolated app instances.
+"""Mac beta acceptance. Only generated databases and isolated app instances.
 
 Exercise Finder-style launch, shell coexistence, browser parity, duplicate writers,
 interruption, replacement, signature integrity, port cleanup and data persistence.
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from desktop.samples import prepare_samples
 
-NAME = "LookThrough Web Preview"
+NAME = "LookThrough"
 BUNDLE = ROOT / "dist" / (NAME + ".app")
 
 
@@ -63,7 +63,8 @@ def lifecycle(out):
     timings = {}
     env = dict(os.environ, HOME=str(home), PATH="/usr/bin:/bin:/usr/sbin:/sbin")
     log = out / "lifecycle.log"
-    shutil.copytree(BUNDLE, bundle, symlinks=True)
+    prior = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else BUNDLE
+    shutil.copytree(prior, bundle, symlinks=True)
     with child([executable], out, log, env=env) as proc:
         for _ in range(300):
             if (folder / ".running").exists():
@@ -71,6 +72,8 @@ def lifecycle(out):
             sleep(.01)
         assert (folder / ".running").exists()
         proc.kill()
+    assert not list(folder.glob("*.sqlite3"))
+    prepare_samples(folder)
     for launch in ("recovery", "warm", "replacement"):
         if launch == "replacement":
             bundle.rename(out / "previous.app")
@@ -87,6 +90,10 @@ def lifecycle(out):
                 raise AssertionError(log.read_text())
             timings[launch] = round(monotonic() - start, 3)
             assert port != 5001 and health(5001)
+            if launch == "replacement":
+                with closing(HTTPConnection("127.0.0.1", port, timeout=2)) as conn:
+                    conn.request("GET", "/")
+                    assert conn.getresponse().status == 403
             files = sorted(folder.glob("*.sqlite3"))
             assert len(files) == 2
             hashes = [sha256(f.read_bytes()).hexdigest() for f in files]
@@ -148,7 +155,7 @@ def run():
     assert not any(BUNDLE.rglob("*.sqlite3"))
     assert not any(BUNDLE.rglob("instance"))
     assert len(list((BUNDLE / "Contents/Resources/migrations/versions").glob("*.py"))) == 22
-    print("Web preview acceptance passed.")
+    print("Mac beta acceptance passed.")
 
 
 if __name__ == "__main__":

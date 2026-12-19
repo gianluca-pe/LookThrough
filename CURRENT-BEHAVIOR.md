@@ -346,23 +346,31 @@ loopback directly regardless of curl configuration or proxy environment variable
 Early exits report the server status; timeout reports the readiness-check error
 and stops the attempted server. Direct `./run.sh` startup has no readiness timeout.
 
-## Mac web preview (synthetic data only)
+## Mac Beta 1
 
-The trial app runs the same chooser and portfolio services in a private
-WKWebView session. It starts its own Waitress listener on 127.0.0.1 with a
-port assigned by macOS. A direct health check precedes the chooser. The
-app restricts window navigation to that exact origin, including reports,
-and applies a same-origin content policy. Host and CSRF checks still apply.
-The port is reachable by other local processes while the preview runs.
-Quit with ⌘Q or close the main window to stop the listener. Closing a report
-leaves the main window open. A startup failure offers retry or quit.
+The Mac app runs the same chooser and portfolio services in a private
+WKWebView session. Waitress binds to a macOS-assigned port on 127.0.0.1.
+A direct health check precedes the chooser. The initial native request sets
+a random per-launch HTTP-only cookie in the ephemeral WebKit store. The
+app requires it for portfolio access. The health check stays public on
+loopback. Navigation and report windows stay on that exact origin.
+Host validation, dataset links and CSRF checks remain in force.
+Closing the main window or quitting stops the listener. Startup failures
+offer retry or quit. One process holds a lock on the data directory.
 
-Only the preview uses `~/Library/Application Support/LookThrough Web Preview/`.
-The chooser, per-file Flask apps, restore staging, upgrade copies and temporary
-migrations use this tree. One process holds a lock there. First launch creates
-two practice files via the bundled migrations. A completion marker prevents
-reseeding on subsequent launches. The app neither imports nor synchronizes
-the browser or Qt installation. Replacing the bundle leaves the preview
-folder in place. The preview has the same editing, upgrade, restore and
-manual public FX capabilities as the browser app. Keep all inputs synthetic.
-There is no change to schema, backup format, calculation or the shell launchers.
+The app starts empty in `~/Library/Application Support/LookThrough/`.
+The chooser, per-file Flask apps, restore staging, upgrade copies and
+temporary migrations use this tree. No preview or browser files are
+discovered automatically. The native import command copies a selected
+SQLite file from a stopped installation. It checks source identity and
+content before and after copying, rejects pending SQLite journals and
+validates the staged database through the chooser. It compares SHA-256
+digests of the source, working copy and independent recovery copy.
+It publishes the recovery file in import-backups before linking the new
+working file without overwriting any existing name. Interrupted imports
+may leave temporary files or an extra recovery copy. Older supported
+versions still require explicit upgrade. See the README for rollback.
+
+Only verification mode creates sample files in a temporary directory.
+The original browser launchers, schema, backup format, calculations and
+manual public FX behavior are unchanged.

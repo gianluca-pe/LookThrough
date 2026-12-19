@@ -194,11 +194,11 @@ rewriting an existing tag. Public upload and any external network behavior requi
 explicit authorization. Never package .git history, .venv, instance/, backups or
 exports into a source-only distribution by copying the entire working folder.
 
-## Mac web preview
+## Mac beta
 
-Local experiment for Apple silicon. Build from the worktree root on macOS
+Local build for Apple silicon. Build from the worktree root on macOS
 with Python 3.14 and the standard Mac developer tools. Use a fresh environment
-for the preview. Only build dependencies need a network connection.
+for the beta. Only build dependencies need a network connection.
 
 ```sh
 python3.14 -m venv .venv
@@ -208,14 +208,14 @@ desktop/build.sh
 .venv/bin/python tests/web_preview_e2e.py
 ```
 
-The build replaces only the generated preview outputs in build/ and dist/.
+The build replaces only the generated Mac outputs in build/ and dist/.
 PyInstaller bundles Python, the server and PyObjC. AppKit and WebKit come
 from macOS. The spec explicitly includes templates, static files, Alembic
 scripts and logging.config. The ad hoc signature is for local testing.
 No distribution signing, notarization or clean-machine certification.
 
 To run from source, use `.venv/bin/python -m desktop.main`. Source and
-bundle use the same preview folder. Add `--verify` for a fresh, disposable
+bundle use the same permanent folder. Add `--verify` for a fresh, disposable
 run with native keyboard events and WKWebView screenshots. The full E2E
 command above checks the generated assertions and process exit. It needs an
 interactive Mac session, Chrome, Node 22+ and free loopback port 5001.
@@ -224,7 +224,15 @@ It launches the bundle through Launch Services and compares both
 Overview charts and tables and both Holdings tables with headless Chrome.
 The lifecycle checks launch additional bundle copies under a temporary HOME,
 stop only those test processes, and measure time to HTTP health. The
-replacement check uses two copies of the same build.
+replacement check uses two copies of the same build by default. To check
+an upgrade, pass a trusted earlier LookThrough.app as the first argument
+to tests/web_preview_e2e.py. It must use the same Mac data directory and
+respect HOME. The test copies both bundles outside the checkout.
+
+The build uses Swift and AppKit to render the icon. The native import
+test supplies the file and confirmation responses, checks cancellation,
+invalid files, pending journals and duplicate names, then verifies recovery
+under a new name. Check interactive panels separately.
 
 The test prints temporary artifact directories for the logs, JSON checks,
 screenshots, CSV, backup, report PDF and synthetic files. It supplies file

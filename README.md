@@ -36,21 +36,41 @@ Banca d'Italia public FX reference rates, review them and save them locally. No
 portfolio details are sent with that request. Ordinary use works offline; manual FX
 entry remains available.
 
-## Local Mac preview
+## LookThrough for Mac · Beta 1
 
-This branch includes a Finder-launchable trial of the web interface.
-After [building the preview](DEVELOPMENT.md#mac-web-preview), double-click
-**LookThrough Web Preview.app** in `dist/`. The app contains its Python runtime,
-opens a Mac window and needs no Terminal or separate browser. Use **synthetic
-data only**. The preview keeps edits in its own Application Support folder.
+This local Apple silicon build packages the web interface and Python runtime.
+Open **LookThrough.app** from Applications. The first launch starts empty.
+The earlier Web Preview and the browser launcher keep separate folders.
+For build and verification instructions see [Development](DEVELOPMENT.md#mac-beta).
 
-Start with **A - Complete** for allocation and retirement. Compare **B - Missing
-and stale** in Holdings for the same date, 30 August 2026. Both display the
-same portfolio name. Open the name menu to check which file you are using.
-Use ⌘O to switch databases, ⌘P to print, ⌘W to close a report and ⌘Q to quit.
-The original browser setup below remains available.
+### Move a portfolio
 
-## Install and run
+1. In the old installation export a full JSON backup from Settings and keep
+   it separately. Stop the browser server with Control-C and quit any other
+   app using the database.
+2. In the Mac app choose **File → Import Database…** (⌘I). Select the stopped
+   installation's SQLite file in its instance folder. Review the source path,
+   give the working copy a unique name and confirm. Repeat for each file.
+   The original stays in place. A recovery copy goes into import-backups.
+3. Open the new file in the chooser. If an upgrade is required, review and
+   confirm it separately. Compare the same date, currency, holdings, cash
+   and saved analyses with your previous records. Edit only one installation.
+4. Use **File → Show Data Folder** to find your databases. Keep a separate
+   backup off this Mac. Copies in the same folder share the same disk risk.
+
+Use ⌘O for the chooser, ⌘P for printing, ⌘W to close a report and ⌘Q to quit.
+Quit before replacing the app. Keep the prior app until you verify the update.
+
+### Roll back
+
+To undo an import or upgrade, import a file from import-backups or
+upgrade-backups under a fresh name. Verify it before switching. To go back
+to the previous browser installation, quit the Mac app and resume with
+the untouched source. A rollback returns to the earlier state. Later edits
+do not follow automatically. Preserve the latest working file and JSON
+backup first. Never downgrade a database in place.
+
+## Install and run the browser version
 
 Python 3.12+ is required. macOS with Python 3.14.8 is the verified environment for
 this baseline; other platforms/Python versions have not been newly certified.
