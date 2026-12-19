@@ -134,7 +134,10 @@ def new_filename(stem: str) -> str:
 
 def migrate_file(path: Path, revision: str = 'head') -> None:
     from app import create_portfolio_app
-    application = create_portfolio_app({'SQLALCHEMY_DATABASE_URI': URL.create('sqlite', database=str(path))})
+    application = create_portfolio_app({
+        'INSTANCE_PATH': str(path.resolve().parent),
+        'SQLALCHEMY_DATABASE_URI': URL.create('sqlite', database=str(path)),
+    })
     with MIGRATION_LOCK, application.app_context():
         try:
             upgrade(directory=str(MIGRATIONS), revision=revision)

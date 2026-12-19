@@ -104,7 +104,7 @@ def budget():
             preview = {"total_amount": values["core_amount"] + values["flexible_amount"], "currency": values["currency_code"], "base_date": values["base_date"], "spending_policy": values["spending_policy"]}
             if form.save_projection.data and not form.confirm_adoption.data:
                 form.confirm_adoption.errors.append(
-                    "Confirm that Retirement and Overview should use this plan before adopting it."
+                    "Confirm that the planner and reserve assessment should use this plan before adopting it."
                 )
             if form.confirm_adoption.data and form.save_projection.data:
                 try:
@@ -114,7 +114,7 @@ def budget():
                     db.session.rollback()
                     form.add_service_error(error)
                 else:
-                    flash("Retirement plan adopted. Overview now uses its Core + target Flexible spending.", "success")
+                    flash("Retirement plan adopted. Funding & buckets now uses the adopted Core budget.", "success")
                     return redirect(url_for("retirement.budget", as_of=max(as_of_date, values["base_date"]).isoformat()))
     currency = plan.currency_code if plan else portfolio.reporting_currency_code
     summary = build_portfolio_summary(portfolio, as_of_date, reporting_currency=currency)

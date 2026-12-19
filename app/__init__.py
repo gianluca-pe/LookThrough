@@ -45,7 +45,10 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
 def create_portfolio_app(test_config: Mapping[str, Any]) -> Flask:
     """Create an isolated application bound permanently to one database."""
 
-    app = Flask(__name__, instance_relative_config=True)
+    app = Flask(
+        __name__, instance_relative_config=True,
+        instance_path=(test_config or {}).get("INSTANCE_PATH"),
+    )
     default_database_path = Path(app.instance_path) / "lookthrough.sqlite3"
 
     app.config.from_mapping(

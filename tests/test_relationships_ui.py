@@ -26,7 +26,7 @@ from app.models import (
 from app.services.cash import CashConfirmationCommand, confirm_cash
 from app.services.relationships import RelationshipRuleCommand, save_relationship_rule
 
-from test_overview_ui import assert_no_inline_script
+from test_overview_ui import OVERVIEW_CHART_SCRIPTS, assert_no_inline_script
 
 
 AS_OF = date(2026, 8, 28)
@@ -185,7 +185,7 @@ def test_accounts_index_relationship_table_compact_states(
     assert 'aria-label="Add relationship minimum for Other Bank"' in other
     # Gross relationship value is stated as distinct from share/access.
     assert "portfolio share and present access do not reduce them" in section
-    assert_no_inline_script(body)
+    assert_no_inline_script(body, OVERVIEW_CHART_SCRIPTS)
 
 
 def test_accounts_index_below_minimum_and_cannot_determine_badges(

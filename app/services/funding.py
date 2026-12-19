@@ -270,29 +270,9 @@ def _apply_period(
     }
 
 
-def build_funding_summary(
-    portfolio: Portfolio,
-    summary: dict[str, object],
-    as_of_date: date,
-    *,
-    reporting_currency: str,
-) -> dict[str, object]:
-    """Return a traceable ten-year funding waterfall without reclassification."""
-
-    selected_currency = normalize_currency_code(
-        reporting_currency, field_name="Reporting currency"
-    )
-    if summary["reporting_currency"] != selected_currency:
-        raise ValueError("Funding and portfolio summary reporting currencies must match")
-
+def funding_inputs(portfolio: Portfolio, as_of_date: date, selected_currency: str):
+    """Share spending and alerts without running the reserve waterfall on Overview."""
     spending = build_spending_value(portfolio, as_of_date, selected_currency, core_only=True)
-    inflation = portfolio.annual_inflation_decimal
-    plan = adopted_plan(portfolio.id)
-    # Freeze the adopted annual budget at the selected date. This reserve check
-    # assumes zero real return; the retirement engine owns nominal projections.
-    schedule = (spending['reporting_amount'],) * 10 if spending['reporting_amount'] is not None else None
-    cash = _cash_source_state(summary)
-    holding_pools, source_facts = _holding_pools(summary, as_of_date)
     attention_items: list[dict[str, object]] = []
 
     if spending["status"] in {"missing", "stale"}:
@@ -310,6 +290,32 @@ def build_funding_summary(
             ),
         })
 
+    return spending, tuple(attention_items)
+
+
+def build_funding_summary(
+    portfolio: Portfolio,
+    summary: dict[str, object],
+    as_of_date: date,
+    *,
+    reporting_currency: str,
+) -> dict[str, object]:
+    """Return a traceable ten-year funding waterfall without reclassification."""
+
+    selected_currency = normalize_currency_code(
+        reporting_currency, field_name="Reporting currency"
+    )
+    if summary["reporting_currency"] != selected_currency:
+        raise ValueError("Funding and portfolio summary reporting currencies must match")
+
+    spending, attention_items = funding_inputs(portfolio, as_of_date, selected_currency)
+    inflation = portfolio.annual_inflation_decimal
+    plan = adopted_plan(portfolio.id)
+    # Freeze the adopted annual budget at the selected date. This reserve check
+    # assumes zero real return; the retirement engine owns nominal projections.
+    schedule = (spending['reporting_amount'],) * 10 if spending['reporting_amount'] is not None else None
+    cash = _cash_source_state(summary)
+    holding_pools, source_facts = _holding_pools(summary, as_of_date)
     requirements_available = schedule is not None
     if not requirements_available:
         status = "missing"
@@ -452,5 +458,5 @@ def build_funding_summary(
         "stale_registration_ids": source_facts["stale_registration_ids"],
         "now_end_date": source_facts["now_end_date"],
         "bridge_end_date": source_facts["bridge_end_date"],
-        "attention_items": tuple(attention_items),
+        "attention_items": attention_items,
     }

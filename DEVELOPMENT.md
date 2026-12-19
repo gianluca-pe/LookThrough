@@ -98,8 +98,9 @@ node tests/monte_carlo_browser.cjs
 
 The Monte Carlo browser check selects legacy protection by keyboard, exercises
 the full streamed run, checks the annual policy counts against the path count,
-compares the results and report, then runs Protect Core with zero Flexible
-without JavaScript. Keep its output and the synthetic `/tmp/lt-mc-*.png` captures
+compares the results and report, then selects Core only with a nonzero allowance
+and verifies zero Flexible without JavaScript. The Mac test checks the default,
+choice order and read-only amount, then runs Adaptive lifestyle. Keep its output and the synthetic `/tmp/lt-mc-*.png` captures
 for verification. `tests/test_retirement_resilience.py` exercises priority,
 recovery timing, access restrictions, cash flows, zero targets and signed reports.
 
@@ -193,3 +194,73 @@ actual limitations in RELEASE-NOTES.md. Commit and tag an accepted release witho
 rewriting an existing tag. Public upload and any external network behavior require
 explicit authorization. Never package .git history, .venv, instance/, backups or
 exports into a source-only distribution by copying the entire working folder.
+
+## Mac beta
+
+Local build for Apple silicon. Build from the worktree root on macOS
+with Python 3.14 and the standard Mac developer tools. Use a fresh environment
+for the beta. Only build dependencies need a network connection.
+
+```sh
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r desktop/requirements.txt
+.venv/bin/python -m pip check
+desktop/build.sh
+.venv/bin/python tests/web_preview_e2e.py
+```
+
+The build replaces only the generated Mac outputs in build/ and dist/.
+PyInstaller bundles Python, the server and PyObjC. AppKit and WebKit come
+from macOS. The spec explicitly includes templates, static files, Alembic
+scripts and logging.config. The ad hoc signature is for local testing.
+No distribution signing, notarization or clean-machine certification.
+
+To run from source, use `.venv/bin/python -m desktop.main`. Source and
+bundle use the same permanent folder. Add `--verify` for a fresh, disposable
+run with native keyboard events and WKWebView screenshots. The full E2E
+command above checks the generated assertions and process exit. It needs an
+interactive Mac session, Chrome, Node 22+ and free loopback port 5001.
+It starts run.sh in a temporary copy with independently generated samples.
+It launches the bundle through Launch Services and compares both
+Overview allocation charts and tables and both Holdings tables with headless Chrome.
+Native checks verify the four Overview sections, collapsed alerts, and links
+to Funding & buckets, Planner and Accounts. Inspect the numbered screenshots
+and attention.png in the printed evidence folder.
+
+For reserve checks, run `.venv/bin/python tests/funding_demo.py --state surplus --port 5191`
+and `node tests/funding_browser.cjs 5191 surplus` in separate terminals.
+Repeat with growth, partial or timing in both commands. The browser script
+checks keyboard navigation from Overview, reduced motion, chart/table agreement,
+390px width and reporting currency recovery without JavaScript. It writes
+`/tmp/lt-funding-<state>-desktop.png` and the corresponding narrow capture.
+
+The lifecycle checks launch additional bundle copies under a temporary HOME,
+stop only those test processes, and measure time to HTTP health. The
+replacement check uses two copies of the same build by default. To check
+an upgrade, pass a trusted earlier LookThrough.app as the first argument
+to tests/web_preview_e2e.py. It must use the same Mac data directory and
+respect HOME. The test copies both bundles outside the checkout.
+
+The build uses Swift and AppKit to render the icon. The native import
+test supplies the file and confirmation responses, checks cancellation,
+invalid files, pending journals and duplicate names, then verifies recovery
+under a new name. Check interactive panels separately.
+
+The test prints temporary artifact directories for the logs, JSON checks,
+screenshots, CSV, backup, report PDF and synthetic files. It supplies file
+URLs in place of interacting with the native panels and prints to PDF.
+The plain-select check disables page JavaScript. The reduced-motion check
+uses Chrome emulation. For the Monte Carlo comparison use the reference
+fixture's USD 100 goal and USD 33,037.16 annual Flexible input. The sample
+splits the same capital across more sources and different spending buckets,
+so its own deterministic maximum differs. The fixed strategy should still
+match the benchmark under the same explicit spending and allocation inputs.
+
+Mac backup verification runs inside the same packaged acceptance test.
+Review the rotation dates in checks.json and the backups screenshot.
+The test uses a simulated build change, dated price edits, an unavailable
+destination followed by reconnection, ZIP recovery under a new name and
+a truncated archive. Bump CFBundleVersion for each new build to trigger
+the pre-update snapshot. Snapshot creation uses SQLite online backup,
+validation and SHA-256 verification before atomic replacement. Allow
+temporary space for an uncompressed database and staged archives.

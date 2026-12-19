@@ -20,7 +20,7 @@
 <script src="{{ static_url('js/enhance.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </head>
-<body>
+<body{% if config.MAC_APP %} class="web-preview"{% endif %}>
 <a class="skip-link" href="#main">Skip to main content</a>
 
 <header class="topbar">
@@ -81,6 +81,9 @@
       {% endif %}
     {% endwith %}
 
+    {% if backup_warning and request.endpoint != "maintenance.settings" %}
+    <p class="flash flash-error" role="alert">{{ backup_warning }} <a href="{{ url_for('maintenance.settings') }}#automatic-backups">Check backups</a></p>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>

@@ -23,7 +23,8 @@ See [release notes](RELEASE-NOTES.md) for verification and limitations.
   and explicitly adopt a target without automatically following the maximum.
 - Compares current and alternative allocations across 1,000 repeatable USD Monte
   Carlo paths, with streamed progress, printable reports and table equivalents.
-- Tests retirement resilience with fixed, adaptive and Core-only spending. Choose
+- Starts new Monte Carlo runs with Adaptive lifestyle. Choose Core only for
+  zero discretionary spending or Full fixed lifestyle for the full budget. Choose
   whether Flexible cuts should also protect the final-age goal. See how often
   Core stays covered, how much Flexible is paid and how long cuts last.
 - Explores retirement spending, capital ranges, Core shortfall timing and individual
@@ -36,7 +37,73 @@ Banca d'Italia public FX reference rates, review them and save them locally. No
 portfolio details are sent with that request. Ordinary use works offline; manual FX
 entry remains available.
 
-## Install and run
+## Weekly portfolio review
+
+Open **Overview** to check the included value. Expand **Attention** for
+individual fixes, then review **Asset allocation** and **Value by currency**.
+Currency groups use the valuation currency of each source. A global fund
+can hold investments exposed to several different currencies.
+
+Use **Retirement → Funding & buckets** for ten-year reserves and FIRE
+buckets. **Accounts → Value by institution** shows each institution's share
+of known included value. Links at the bottom of Overview carry the selected
+date and reporting currency into both views.
+
+## LookThrough for Mac · Beta 1
+
+This local Apple silicon build packages the web interface and Python runtime.
+Open **LookThrough.app** from Applications. The first launch starts empty.
+The earlier Web Preview and the browser launcher keep separate folders.
+For build and verification instructions see [Development](DEVELOPMENT.md#mac-beta).
+
+### Move a portfolio
+
+1. In the old installation export a full JSON backup from Settings and keep
+   it separately. Stop the browser server with Control-C and quit any other
+   app using the database.
+2. In the Mac app choose **File → Import Database…** (⌘I). Select the stopped
+   installation's SQLite file in its instance folder. Review the source path,
+   give the working copy a unique name and confirm. Repeat for each file.
+   The original stays in place. A recovery copy goes into import-backups.
+3. Open the new file in the chooser. If an upgrade is required, review and
+   confirm it separately. Compare the same date, currency, holdings, cash
+   and saved analyses with your previous records. Edit only one installation.
+4. Use **File → Show Data Folder** to find your databases. Keep a separate
+   backup off this Mac. Copies in the same folder share the same disk risk.
+
+Use ⌘O for the chooser, ⌘P for printing, ⌘W to close a report and ⌘Q to quit.
+Quit before replacing the app. Keep the prior app until you verify the update.
+
+### Automatic Mac backups
+
+Open **Settings & backup** for dates, sizes, total local storage and any
+warnings. No account or iCloud setup is needed. The app keeps up to four
+compressed ZIPs per database. Same-day edits refresh Latest. Older copies
+cover the previous day with changes, a weekly point and the state before
+a later app build first opens the file. Separate import and schema upgrade
+recovery files remain available and count toward the displayed local total.
+
+For protection if the Mac fails, choose **File → Choose Additional Backup
+Folder…** on a separate drive. This optional location gets one current ZIP
+per opened database. Files contain private data in unencrypted form.
+Choosing a synced folder may upload them. Reconnect an unavailable drive
+and reopen Settings to retry. Disabling or changing locations leaves
+earlier copies in place.
+
+To recover, choose **File → Show Data Folder**, then look under
+`automatic-backups/<database filename>/`. Use **File → Import Database…**
+to open a ZIP under a new name. Check the restored portfolio before switching.
+
+### Roll back
+
+To undo an import or upgrade, import a file from import-backups or
+upgrade-backups under a fresh name. Verify it before switching. To go back
+to the previous browser installation, quit the Mac app and resume with
+the untouched source. A rollback returns to the earlier state. Later edits
+do not follow automatically. Preserve the latest working file and JSON
+backup first. Never downgrade a database in place.
+
+## Install and run the browser version
 
 Python 3.12+ is required. macOS with Python 3.14.8 is the verified environment for
 this baseline; other platforms/Python versions have not been newly certified.

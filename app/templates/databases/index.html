@@ -1,7 +1,8 @@
 {% extends 'databases/base.html' %}
 {% block content %}
 <div class="database-intro"><p class="database-eyebrow">Your local workspace</p><h1>Choose a database</h1>
-<p>Open a portfolio to pick up where you left off, or start with an empty database.</p></div>
+{% if config.MAC_APP %}<p>Open a portfolio or create a new database. To bring over a portfolio, stop the browser server and choose File → Import Database…</p>
+{% else %}<p>Open a portfolio to pick up where you left off, or start with an empty database.</p>{% endif %}</div>
 {% if folder_error %}<p class="flash flash-error" role="alert">{{ folder_error }}</p>{% endif %}
 <div class="database-list">
 {% for entry in entries %}
@@ -16,5 +17,5 @@
 {% else %}{% if not folder_error %}<section class="card database-empty"><h2>A fresh start</h2><p>No databases were found in your local folder. Create one to begin setting up your portfolio.</p></section>{% endif %}{% endfor %}
 </div>
 <div class="database-new"><div><h2>Start another portfolio</h2><p class="muted">A separate database starts empty and keeps its own records.</p></div><a class="btn" href="{{ url_for('new_database') }}">Create a new database</a></div>
-<footer class="database-footer"><details><summary>Local folder &amp; database help</summary><div class="stack"><p class="database-filename">{{ folder }}</p><p>Place LookThrough .sqlite3, .sqlite or .db files directly in this folder, then refresh. Close any application using a file before adding it. Subfolders and linked files are not searched.</p><p>Each browser tab stays with the database you open in it. Nothing is copied between databases. Restarting LookThrough requires choosing again.</p><p>Recovery copies from upgrades are kept in the upgrade-backups subfolder. To recover one, close LookThrough and copy it into the local folder under a new filename.</p></div></details><a href="{{ url_for('chooser') }}">Refresh list</a></footer>
+<footer class="database-footer"><details><summary>Local folder &amp; database help</summary><div class="stack"><p class="database-filename">{{ folder }}</p><p>{% if config.MAC_APP %}Use File → Show Data Folder to find your files. Imports keep a separate recovery copy in import-backups.{% else %}Place LookThrough .sqlite3, .sqlite or .db files directly in this folder, then refresh. Close any application using a file before adding it. Subfolders and linked files are not searched.</p><p>Each browser tab stays with the database you open in it. Nothing is copied between databases. {% endif %} Restarting LookThrough requires choosing again.</p><p>Recovery copies from upgrades are kept in the upgrade-backups subfolder. To recover one, close LookThrough and copy it into the local folder under a new filename.</p></div></details><a href="{{ url_for('chooser') }}">Refresh list</a></footer>
 {% endblock %}

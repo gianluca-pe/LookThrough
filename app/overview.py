@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 
 from flask import Blueprint, current_app, redirect, render_template, request, url_for
 
 from app.classification_forms import ECONOMIC_ROLE_LABELS
-from app.conventions import normalize_currency_code, parse_iso_date
+from app.conventions import parse_iso_date
 from app.services.portfolio_summary import build_portfolio_summary
-from app.services.funding import build_funding_summary
+from app.portfolio_views import reporting_view, value_breakdown_chart
+from app.services.funding import build_funding_summary, funding_inputs
 from app.services.relationships import (
     active_relationship_snapshots,
     relationship_attention_item,
@@ -36,19 +38,6 @@ def _setup_state(portfolio):
     institutions, accounts = _setup_records(portfolio)
     position_count, values_started, cash_complete = _setup_progress(portfolio)
     return institutions, accounts, position_count, values_started, cash_complete
-
-
-def _reporting_currency(portfolio, choices) -> tuple[str, str | None, str]:
-    raw = request.args.get("ccy")
-    if not raw:
-        return portfolio.reporting_currency_code, None, portfolio.reporting_currency_code
-    try:
-        selected = normalize_currency_code(raw, field_name="Reporting currency")
-        if selected not in choices:
-            raise ValueError("Choose a currency used by your accounts or holdings, or your saved reporting currency.")
-    except (TypeError, ValueError) as exc:
-        return portfolio.reporting_currency_code, str(exc), raw
-    return selected, None, selected
 
 
 def _allocation_chart(summary) -> dict[str, object] | None:
@@ -87,34 +76,17 @@ def _allocation_chart(summary) -> dict[str, object] | None:
     return chart
 
 
-def _value_breakdown_chart(
-    rows: list[dict[str, object]],
-    *,
-    label_key: str,
-    reporting_currency: str,
-) -> dict[str, object] | None:
-    """Map exact shared-summary totals to a presentation-only chart payload."""
-
-    known = [row for row in rows if row["included_reporting_amount"] is not None]
-    if not known:
-        return None
-    return {
-        "labels": [row[label_key] for row in known],
-        "values": [
-            round(float(row["included_reporting_amount"]), 2) for row in known
-        ],
-        "percentages": [
-            round(float(row["included_percentage"]) * 100, 1)
-            if row["included_percentage"] is not None
-            else None
-            for row in known
-        ],
-        "currency": reporting_currency,
-    }
-
-
 @overview_blueprint.get("/overview")
 def show() -> str:
+    return _portfolio_page(reserves=False)
+
+
+@overview_blueprint.get("/retirement/funding")
+def funding() -> str:
+    return _portfolio_page(reserves=True)
+
+
+def _portfolio_page(*, reserves):
     portfolio = _current_portfolio()
     if portfolio is None:
         return redirect(url_for("setup.show"))
@@ -125,28 +97,49 @@ def show() -> str:
         return redirect(url_for("positions.show_positions"))
 
     as_of_date = _as_of_date(portfolio)
-    from app.services.fx_reference import reporting_choices
-    currency_choices = reporting_choices(portfolio, as_of_date)
-    reporting_currency, reporting_currency_error, reporting_currency_input = (
-        _reporting_currency(portfolio, currency_choices)
-    )
-    summary = build_portfolio_summary(
-        portfolio,
-        as_of_date,
-        reporting_currency=reporting_currency,
-    )
-    funding = build_funding_summary(
-        portfolio,
-        summary,
-        as_of_date,
-        reporting_currency=reporting_currency,
-    )
+    view = reporting_view(portfolio, as_of_date)
+    summary = view["summary"]
+    reporting_currency = summary["reporting_currency"]
+    view["portfolio_name"] = portfolio.name
+    if reserves:
+        funding = build_funding_summary(portfolio, summary, as_of_date, reporting_currency=reporting_currency)
+        return render_template(
+            "retirement/funding.html", **view, funding=funding,
+            funding_chart=_funding_chart(funding, reporting_currency),
+        )
+
+    _, retirement_alerts = funding_inputs(portfolio, as_of_date, reporting_currency)
     relationship_snapshots = active_relationship_snapshots(portfolio, as_of_date)
     relationship_attention_items = tuple(
         item
         for snapshot in relationship_snapshots
         if (item := relationship_attention_item(snapshot)) is not None
     )
+    counts = Counter(item["kind"] for item in summary["actionable_attention_items"])
+    categories = (
+        ("Missing", counts["missing"]),
+        ("Stale", counts["stale"]),
+        ("Classification", counts["warning"]),
+        ("Fixed deposits", counts["fixed_deposit"]),
+        ("Accounts", len(relationship_attention_items)),
+        ("Retirement", len(retirement_alerts)),
+    )
+    return render_template(
+        "overview/index.html", **view,
+        alert_counts=[(label, count) for label, count in categories if count],
+        retirement_alerts=retirement_alerts,
+        allocation_chart=_allocation_chart(summary),
+        currency_chart=value_breakdown_chart(
+            summary["reporting_totals_by_currency"],
+            label_key="native_currency",
+            reporting_currency=reporting_currency,
+        ),
+        relationship_snapshots=relationship_snapshots,
+        relationship_attention_items=relationship_attention_items,
+    )
+
+
+def _funding_chart(funding, reporting_currency):
     funding_chart = None
     if funding['assessment']:
         rows = funding['assessment']['bucket_targets']
@@ -162,29 +155,7 @@ def show() -> str:
             # requirement exceeds all modelled capital. Never clip a shortfall.
             'maximum': str(max(100, *(row['required_percent'] for row in rows))) if percentages else None,
         }
-    return render_template(
-        "overview/index.html",
-        summary=summary,
-        funding=funding,
-        funding_chart=funding_chart,
-        allocation_chart=_allocation_chart(summary),
-        currency_chart=_value_breakdown_chart(
-            summary["reporting_totals_by_currency"],
-            label_key="native_currency",
-            reporting_currency=reporting_currency,
-        ),
-        institution_chart=_value_breakdown_chart(
-            summary["reporting_totals_by_institution"],
-            label_key="institution_name",
-            reporting_currency=reporting_currency,
-        ),
-        reporting_currency_error=reporting_currency_error,
-        reporting_currency_input=reporting_currency_input,
-        reporting_currency_choices=currency_choices,
-        relationship_snapshots=relationship_snapshots,
-        relationship_attention_items=relationship_attention_items,
-        portfolio_name=portfolio.name,
-    )
+    return funding_chart
 
 
 @overview_blueprint.get("/setup/review")

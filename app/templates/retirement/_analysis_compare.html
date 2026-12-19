@@ -1,3 +1,4 @@
+{% from 'retirement/_strategy.html' import strategy_name %}
 {% macro pair(label, left, right, display='plain') %}
 <tr{% if left!=right %} class="mc-difference"{% endif %}><th scope="row">{{ label }}{% if left!=right %}<span class="meta"> · changed</span>{% endif %}</th>
 {% for value in [left,right] %}<td class="num">{% if value is none %}—{% elif display=='share' %}{{ value|percentage_amount }}%{% elif display=='rate' %}{{ value|percentage_amount(6) }}%{% elif display=='money' %}{{ value|money_amount }}{% elif display=='date' %}{{ value|display_date }}{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
@@ -20,16 +21,18 @@
 {{ pair('Locked · USD',left.experiment.locked_amount,right.experiment.locked_amount,'money') }}
 {% for key,label,fmt in [('current_age_years','Starting age','plain'),('withdrawal_start_age_years','Retirement age','plain'),('final_age_years','Final age','plain'),('core_amount','Core / year · USD','money'),('flexible_amount','Flexible / year · USD','money'),('annual_savings_amount','Working savings / year · nominal USD','money'),('core_inflation_decimal','Inflation','rate'),('terminal_legacy_target_amount','Final goal · USD','money')] %}
 {{ pair(label,p[key],q[key],fmt) }}{% endfor %}
-{{ pair('Resilience',r.resilience.label if r.resilience else 'Fixed only',t.resilience.label if t.resilience else 'Fixed only') }}
+{{ pair('Spending strategy',strategy_name(r,p),strategy_name(t,q)) }}
 {% for role in left.roles %}{{ pair(role|capitalize ~ ' growth',left.experiment.basis.role_returns[role],right.experiment.basis.role_returns[role],'rate') }}{% endfor %}
 {% for i in [0,1] %}
 <tr><th colspan="3" scope="colgroup">{{ r.allocations[i].label }}</th></tr>
 {% for role in left.roles %}{{ pair(role|capitalize ~ ' weight',r.allocations[i].weights[role],t.allocations[i].weights[role],'rate') }}{% endfor %}
-{% for j in range(3) %}
-{% set x=r.analysis[i][j] %}{% set y=t.analysis[i][j] %}
+{% set arows=r.analysis[i] if r.resilience or p.flexible_amount else [none,none,r.analysis[i][0]] %}
+{% set brows=t.analysis[i] if t.resilience or q.flexible_amount else [none,none,t.analysis[i][0]] %}
+{% for j in [1,2,0] %}
+{% set x=arows[j] %}{% set y=brows[j] %}
 {% if x or y %}
 {% for key,label,fmt in [('core_share','Core covered every year','share'),('annual_paid','Annual Flexible paid · USD','money'),('goal_share','Final goal met','share')] %}
-{{ pair((x.label if x else y.label) ~ ' · ' ~ label,x[key] if x else none,y[key] if y else none,fmt) }}
+{{ pair(['Full fixed lifestyle','Adaptive lifestyle','Core only'][j] ~ ' · ' ~ label,x[key] if x else none,y[key] if y else none,fmt) }}
 {% endfor %}{% endif %}{% endfor %}{% endfor %}
 </tbody>
 </table></div>

@@ -11,13 +11,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 
-def assert_no_inline_script(body: str) -> None:
-    """Only the deferred enhancement file may appear; no inline or
-    behaviour-critical JavaScript."""
-    scripts = [re.sub(r"\?v=\d+", "", tag) for tag in re.findall(r"<script[^>]*>", body)]
-    assert scripts == ['<script src="/static/js/enhance.js" defer>']
-
-
+from test_overview_ui import OVERVIEW_CHART_SCRIPTS, assert_no_inline_script
 from app.extensions import db
 from app.models import (
     Account,
@@ -210,7 +204,7 @@ def test_index_names_destination_and_suppresses_confirmation(
     assert "Set cash balance" not in row
     # The receiving account keeps its confirmation action.
     assert body.count("Set cash balance") == 1
-    assert_no_inline_script(body)
+    assert_no_inline_script(body, OVERVIEW_CHART_SCRIPTS)
 
 
 def test_detail_renders_settled_elsewhere_distinctly(

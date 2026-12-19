@@ -4,7 +4,7 @@
 {% block content %}
 <div class="retirement-report mc-report">
 <p class="lede">A comparison under the reviewed assumptions, using {{ result.path_count|money_amount(0) }} paired market paths.</p>
-<p>Use your browser's Print command to print or save a local PDF. <a href="{{ url_for('monte_carlo.index', run=run_token) }}">Back to this comparison</a></p>
+<p>Use {% if config.MAC_APP %}File → Print (⌘P){% else %}your browser's Print command{% endif %} to print or save a local PDF. <a href="{{ url_for('monte_carlo.index', run=run_token) }}">Back to this comparison</a></p>
 <section class="card"><h2>Reviewed assumptions</h2>{% include 'retirement/_monte_carlo_assumptions.html' %}
 <p>Final-age goal: USD {{ result.legacy_real|money_amount }} in today's money = USD {{ result.legacy_nominal|money_amount }} nominal.</p>
 <p>Starting assets: USD {{ experiment.starting_assets|money_amount }} · Opening cash obligations: USD {{ basis.opening_negative_cash_amount|money_amount }} · Projects excluded: USD {{ basis.projects_included_amount|money_amount }}{% if basis.projects_missing_count %} ({{ basis.projects_missing_count }} Project values missing){% endif %}.</p>
@@ -16,8 +16,8 @@
 {% if income_assumptions %}<div class="table-wrap"><table class="data"><caption>Entered spendable income, with its own dates and escalation</caption><thead><tr>{% for label in ['Income','Annual amount at start','First eligible date','Last eligible date','Annual escalation'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead><tbody>{% for income in income_assumptions %}<tr><th scope="row">{{ income.name }}</th><td>{{ income.currency_code }} {{ income.annual_amount|money_amount(currency=income.currency_code) }}</td><td>{{ income.start_date|display_date }}</td><td>{{ income.end_date|display_date if income.end_date else 'No end date' }}</td><td>{{ income.inflation_decimal|percentage_amount(2) }}%</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 </section>
 {% if result.resilience %}{% include 'retirement/_resilience.html' %}{% endif %}
-<section class="card"><h2>Fixed spending · outcome frequencies</h2>{% include 'retirement/_monte_carlo_outcomes.html' %}</section>
-<section class="card"><h2>Fixed spending · annual capital ranges</h2>
+<section class="card"><h2>{{ 'Full fixed lifestyle' if experiment.basis.plan.flexible_amount else 'Core only' }} · outcome frequencies</h2>{% include 'retirement/_monte_carlo_outcomes.html' %}</section>
+<section class="card"><h2>{{ 'Full fixed lifestyle' if experiment.basis.plan.flexible_amount else 'Core only' }} · annual capital ranges</h2>
 {% for allocation in result.allocations %}<h3>{{ allocation.label }}</h3><div class="table-wrap"><table class="data mc-percentiles" data-allocation="{{ loop.index0 }}"><caption>USD; all paths included at every age, including paths with shortfalls</caption><thead><tr><th scope="col">Age at end</th>{% for label in ['10th · today','Median · today','90th · today','10th · nominal','Median · nominal','90th · nominal'] %}<th scope="col" class="num">{{ label }}</th>{% endfor %}</tr></thead><tbody>{% for row in allocation.rows %}<tr><th scope="row">{{ row.ending_age }}</th>{% for basis_name in ['real','nominal'] %}{% for q in ['p10','median','p90'] %}<td class="num">{{ row[basis_name][q]|money_amount }}</td>{% endfor %}{% endfor %}</tr>{% endfor %}</tbody></table></div>{% endfor %}
 </section>
 <section class="card"><h2 id="path-heading">Inspect an actual paired path</h2><p>Each path number selects the same annual market observations for both allocations. It is one simulated possibility; the median curve above is not an individual path.</p>
@@ -37,7 +37,7 @@
 <tr><th scope="row">{{ row.age }}</th><td class="num">{{ row.supported }}%</td><td class="num">{{ row.level }}%</td>
 {% for key in ['budget','paid','adaptive_gap','core_only_gap','adaptive_end','core_only_end'] %}<td class="num">{{ row[key]|money_amount }}</td>{% endfor %}</tr>
 {% endfor %}</tbody></table></div>
-<h4>Fixed spending · payments and sources</h4>
+<h4>{{ 'Full fixed lifestyle' if experiment.basis.plan.flexible_amount else 'Core only' }} · payments and sources</h4>
 {% endif %}
 <div class="table-wrap"><table class="data mc-payments"><caption>USD nominal payments at annual opening boundaries; Core and Flexible targets never automatically shrink</caption><thead><tr>{% for label in ['Age / date','Core target','Core paid','Core shortfall','Flexible target','Flexible paid','Flexible shortfall'] %}<th scope="col"{% if not loop.first %} class="num"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead><tbody>{% for row in projection.years %}<tr><th scope="row">{{ row.age }}<span class="meta"> · {{ row.boundary_date|display_date }}</span></th>{% for key in ['core_target_amount','core_paid_amount','core_shortfall_amount','flexible_target_amount','flexible_paid_amount','flexible_resource_shortfall_amount'] %}<td class="num">{{ row[key]|money_amount }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 <div class="table-wrap"><table class="data"><caption>USD cash flows; all amounts nominal except the final column in today's purchasing power</caption><thead><tr>{% for label in ['Age at start','Opening capital','Planned income','Withdrawn','Year-end savings','Investment change','Closing nominal','Closing today'] %}<th scope="col"{% if not loop.first %} class="num"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead><tbody>{% for row in projection.years %}<tr><th scope="row">{{ row.age }}</th>{% for key in ['starting_value_amount','external_income_amount','withdrawn_amount','savings_added_amount','return_amount','ending_value_amount','ending_value_today'] %}<td class="num">{{ row[key]|money_amount }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>

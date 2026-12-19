@@ -1,0 +1,23 @@
+{% from '_macros.html' import as_of_form %}
+{% set view_params = {"ccy": summary.reporting_currency} %}
+{% if sort_by is defined %}{% set _ = view_params.update(sort=sort_by, direction=sort_direction) %}{% endif %}
+{{ as_of_form(request.endpoint, summary.as_of_date, extra_params=view_params) }}
+
+<form class="asof-form" method="get" action="{{ url_for(request.endpoint) }}">
+  <label for="ccy">Reporting currency</label>
+  <select id="ccy" name="ccy"
+         {% if reporting_currency_error %}aria-invalid="true" aria-describedby="ccy-error ccy-hint" autofocus
+         {% else %}aria-describedby="ccy-hint"{% endif %}>
+    {% for code in reporting_currency_choices %}<option value="{{ code }}"{% if code == summary.reporting_currency %} selected{% endif %}>{{ code }}</option>{% endfor %}
+  </select>
+  {% if sort_by is defined %}<input type="hidden" name="sort" value="{{ sort_by }}"><input type="hidden" name="direction" value="{{ sort_direction }}">{% endif %}
+  <input type="hidden" name="as_of" value="{{ summary.as_of_date.isoformat() }}">
+  <button class="btn" type="submit">Apply</button>
+  <span class="hint" id="ccy-hint">Account and holding currencies, plus your saved default. Switches this view only — your saved default and annual spending currency are unchanged.</span>
+  {% if reporting_currency_error %}
+  <p class="field-error" id="ccy-error" role="alert">
+    <a href="#ccy">Reporting currency</a>: {{ reporting_currency_error }}
+    Showing the saved default, {{ summary.reporting_currency }}.
+  </p>
+  {% endif %}
+</form>

@@ -32,9 +32,9 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  await key('Enter');await waitFor("!!document.querySelector('a[data-reviewed-action][href*=monte-carlo]')");
  const entry=await evaluate("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').href");
  await navigate(entry);await waitFor("!!document.getElementById('mc-form')");
- assert.equal(await evaluate("document.getElementById('resilience').value"),'fixed');
+ assert.equal(await evaluate("document.getElementById('resilience').value"),'core');
  await evaluate("document.getElementById('resilience').focus()");
- for(const letter of 'protect core and') {
+ for(const letter of 'adaptive lifestyle +') {
   await call('Input.dispatchKeyEvent',{type:'char',text:letter,key:letter});
  }
  assert.equal(await evaluate("document.getElementById('resilience').value"),'legacy');
@@ -155,10 +155,10 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  await key('Enter');await waitFor("!!document.getElementById('equity_percent-error')");
  assert.equal(await evaluate('document.activeElement.id'),'equity_percent');
  assert.equal(await evaluate("document.querySelector('.error-summary a').getAttribute('href')"),'#equity_percent');
- await evaluate("document.getElementById('equity_percent').value='50';document.getElementById('flexible_amount').value='0';document.getElementById('resilience').value='core';document.getElementById('run_comparison').focus()");
+ await evaluate("document.getElementById('equity_percent').value='50';document.getElementById('flexible_amount').value='5000';document.getElementById('resilience').value='core_only';document.getElementById('run_comparison').focus()");
  await key('Enter');await waitFor("!!document.getElementById('mc-results') && document.body.innerText.includes('Annual Flexible tested: USD 0.00')");
- assert.equal(await evaluate("document.querySelector('#mc-resilience').dataset.priority"),'core');
- assert.match(await evaluate("document.getElementById('mc-resilience').innerText"),/All three strategies test Core alone/);
+ assert.equal(await evaluate("document.querySelector('#mc-resilience')"),null);
+ assert.match(await evaluate("document.querySelector('.mc-banner').innerText"),/Core only/);
  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
  const coreReport=await evaluate("document.getElementById('mc-report-link').href");
  await navigate(await evaluate("document.getElementById('mc-save').href"));

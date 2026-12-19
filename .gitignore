@@ -43,3 +43,7 @@ internal/
 *.sqlite3-*
 *.sqlite-*
 *.db-*
+
+# Local Mac preview
+/build/
+/dist/

@@ -101,9 +101,20 @@ class DatasetDispatcher:
                         'DATASET_FILENAME': filename,
                         'DATASET_PATH': str(file_path),
                     })
+                    backups = application.config.get("MAC_BACKUPS")
+                    if backups:
+                        backups.check(file_path)
+
+                        @application.after_request
+                        def backup_changes(response):
+                            if request.method == "POST":
+                                backups.check(file_path)
+                            return response
+
                     @application.context_processor
                     def dataset_context():
-                        return {'dataset_filename': filename, 'dataset_path': str(file_path), 'database_chooser_url': '/'}
+                        return {'dataset_filename': filename, 'dataset_path': str(file_path), 'database_chooser_url': '/',
+                                'backup_warning': backups.errors.get(file_path) if backups else None}
 
                     @application.errorhandler(CSRFError)
                     def form_expired(error):
@@ -143,7 +154,10 @@ class DatasetDispatcher:
 
 
 def create_launcher(config=None):
-    application = Flask(__name__, instance_relative_config=True)
+    application = Flask(
+        __name__, instance_relative_config=True,
+        instance_path=(config or {}).get("INSTANCE_PATH"),
+    )
     # A fresh process key makes old dataset links require intentional re-selection.
     application.config.from_mapping(SECRET_KEY=token_hex(32), SESSION_COOKIE_NAME='lt_chooser')
     application.config.update(config or {})

@@ -6,6 +6,22 @@
     var pathCount = Number(form.dataset.pathCount);
     var status = document.getElementById('mc-run-status');
     var fields = Array.from(form.querySelectorAll('input:not([type=hidden]), select'));
+    var flexible = form.elements.flexible_amount;
+    var remembered;
+    function showBudget() {
+      var coreOnly = form.elements.resilience.value === 'core_only';
+      if (coreOnly && remembered === undefined) {
+        remembered = flexible.value;
+        flexible.value = '0';
+      } else if (!coreOnly && remembered !== undefined) {
+        flexible.value = remembered;
+        remembered = undefined;
+      }
+      flexible.readOnly = coreOnly;
+    }
+    if (form.elements.resilience.value === 'core_only') remembered = form.dataset.reviewedFlexible;
+    showBudget();
+    form.elements.resilience.addEventListener('change', showBudget);
     var original = fields.map(function (field) { return field.value; }).join('|');
     var button = document.getElementById('run_comparison');
     var buttonLabel = button.value;
@@ -89,6 +105,7 @@
       status.classList.remove('sr-only');
       fields.forEach(function (field) { field.readOnly = false; });
       form.elements.resilience.disabled = false;
+      showBudget();
       scheduleAllocationCheck();
     }
     form.addEventListener('input', function () {

@@ -26,6 +26,28 @@
   {% endif %}
 </section>
 
+{% if automatic %}
+<section class="card stack" id="automatic-backups" aria-labelledby="automatic-heading">
+  <h2 id="automatic-heading">Automatic backups</h2>
+  {% if automatic.error %}<p class="flash flash-error" role="alert">{{ automatic.error }}</p>{% endif %}
+  <p>Up to four compressed copies of {{ dataset_filename }}. Changes on the same day refresh the latest copy.</p>
+  {% if automatic.rows %}
+  <dl class="details-list">
+  {% for label, saved, size in automatic.rows %}
+    <div><dt>{{ label }}</dt><dd>{{ saved }} · {{ size|filesizeformat }}</dd></div>
+  {% endfor %}
+  </dl>
+  <p><strong>{{ automatic.rows|sum(attribute=2)|filesizeformat }} for this database</strong>
+  {% if automatic.total is defined %} · {{ automatic.total|filesizeformat }} across all local backups, including separate import and upgrade copies{% endif %}</p>
+  {% endif %}
+  <p>Additional location · <span class="database-filename">{{ automatic.destination or 'Off' }}</span></p>
+  <p class="hint">Use File → Choose Additional Backup Folder… to keep one extra copy per opened database. Choose a separate drive for protection against loss of this Mac.</p>
+  <details><summary>Recover a backup</summary>
+    <p>Choose File → Show Data Folder. Open automatic-backups, then the folder named for your database. Choose File → Import Database… and select a ZIP. Give the recovered copy a new name and verify it before switching.</p>
+  </details>
+</section>
+{% endif %}
+
 {% if portfolio %}{% include 'maintenance/_fx_settings.html' %}{% endif %}
 
 <section class="card stack" aria-labelledby="exports-heading">

@@ -436,7 +436,7 @@ def test_late_reserve_surplus_does_not_erase_now_gap(app, client):
         assert assessment["covered_without_growth"] is False
         assert assessment["late_earlier_reserve_amount"] == Decimal("5000")
         assert assessment["growth_remaining_amount"] == 0
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     assert "do not cover both periods on their own" in body
     assert "A later surplus cannot fill an earlier period" in body
     assert "maturing after year 10" in body
@@ -476,7 +476,7 @@ def test_bucket_percentage_basis_handles_zero_partial_and_targets_over_100(app, 
         else:
             assert now['required_percent'] == Decimal('300')
             assert bridge['required_percent'] == Decimal('700')
-    page = client.get('/overview')
+    page = client.get('/retirement/funding')
     assert page.status_code == 200
     if confirmed and capital == '100':
         assert b'data-unit="percent"' in page.data

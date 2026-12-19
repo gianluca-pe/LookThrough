@@ -1,0 +1,457 @@
+"""Drive the real Cocoa application with a fresh temporary data directory."""
+from contextlib import closing
+from http.client import HTTPConnection
+import json
+from time import monotonic, sleep
+import traceback
+
+import AppKit as Mac
+from Foundation import NSOperationQueue, NSURL, NSURLRequest
+from threading import Event, Thread
+
+
+def exercise(delegate, evidence):
+    def run():
+        checks = {}
+
+        def record(name, value=True):
+            checks[name] = value
+            print(name, value, flush=True)
+            (evidence / "checks.json").write_text(json.dumps(checks, indent=2))
+
+        def call(task):
+            # All Cocoa calls and WebKit completions stay on the main thread.
+            event = Event()
+            results = []
+
+            def complete(value=None, error=None):
+                results.append((value, error))
+                event.set()
+
+            def start():
+                try:
+                    task(complete)
+                except Exception as error:
+                    complete(None, error)
+
+            NSOperationQueue.mainQueue().addOperationWithBlock_(start)
+            assert event.wait(15), "WebKit timeout"
+            value, error = results[0]
+            if error:
+                raise RuntimeError(str(error))
+            return value
+
+        def native(fn):
+            return call(lambda done: done(fn()))
+
+        view = delegate.main
+
+        def js(expression):
+            return call(lambda done: view.evaluateJavaScript_completionHandler_(expression, done))
+
+        def wait(expression, timeout=12):
+            limit = monotonic() + timeout
+            while monotonic() < limit:
+                if js("document.readyState === 'complete' && !!(" + expression + ")"):
+                    return
+                sleep(.1)
+            raise AssertionError(expression)
+
+        def capture(name):
+            def save(done):
+                def convert(image, error):
+                    if error:
+                        return done(None, error)
+                    bitmap = Mac.NSBitmapImageRep.imageRepWithData_(image.TIFFRepresentation())
+                    png = bitmap.representationUsingType_properties_(Mac.NSBitmapImageFileTypePNG, {})
+                    done(bytes(png))
+                view.takeSnapshotWithConfiguration_completionHandler_(None, convert)
+            (evidence / (name + ".png")).write_bytes(call(save))
+
+        def open_sample(index):
+            wait("document.querySelectorAll('.database-card button').length === 2")
+            js(f"document.querySelectorAll('.database-card button')[{index}].click()")
+            wait("document.querySelector('.headline') && window.Chart && Chart.getChart(document.querySelector('canvas'))")
+
+        def navigate(path, selector):
+            js(f"location.href={json.dumps(path)}")
+            wait(f"document.querySelector({json.dumps(selector)})")
+
+        def key(char, code, flags=0):
+            def send():
+                window = view.window()
+                event = Mac.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(
+                    Mac.NSEventTypeKeyDown, (0, 0), flags, 0, window.windowNumber(), None,
+                    char, char, False, code)
+                if flags == Mac.NSEventModifierFlagCommand:
+                    assert Mac.NSApp.mainMenu().performKeyEquivalent_(event)
+                else:
+                    Mac.NSApp.sendEvent_(event)
+            native(send)
+
+        try:
+            wait("document.querySelector('.database-card')")
+            record("origin", delegate.origin)
+            record("chooser", js("document.querySelectorAll('.database-card').length"))
+            capture("chooser")
+            port = int(delegate.origin.rsplit(":", 1)[-1])
+            for host, expected in (("invalid.test", 400), ("localhost", 200)):
+                with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
+                    conn.request("GET", "/health", headers={"Host": host})
+                    assert conn.getresponse().status == expected
+            with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
+                conn.request("GET", "/")
+                assert conn.getresponse().status == 403
+            js("void fetch('/databases/open',{method:'POST'}).then(r=>window.csrfStatus=r.status)")
+            wait("window.csrfStatus === 400")
+            record("host_and_csrf")
+            # Only target a second, disposable loopback listener.
+            from socket import socket
+            with socket() as other:
+                other.bind(("127.0.0.1", 0))
+                other.listen()
+                other.settimeout(.5)
+                js(f"location.href='http://127.0.0.1:{other.getsockname()[1]}/'")
+                try:
+                    other.accept()
+                    raise AssertionError("Navigation left the app")
+                except TimeoutError:
+                    assert js("location.origin") == delegate.origin
+            record("other_port_blocked")
+            for i, appearance in enumerate((Mac.NSAppearanceNameAqua, Mac.NSAppearanceNameDarkAqua)):
+                native(lambda: Mac.NSApp.setAppearance_(Mac.NSAppearance.appearanceNamed_(appearance)))
+                open_sample(i)
+                prefix = js("location.pathname.split('/').slice(0,3).join('/')")
+                total = js("document.querySelector('.headline').innerText")
+                record(f"total_{i}", str(total))
+                assert total == ("USD 2,030,000.00", "USD 1,255,625.00")[i]
+                allocation = js("""JSON.stringify({
+                  table:document.querySelector('[data-chart=allocation]').parentNode.querySelector('table').innerText,
+                  labels:Chart.getChart(document.querySelector('canvas')).data.labels,
+                  series:Chart.getChart(document.querySelector('canvas')).data.datasets.map(d=>d.data)})""")
+                (evidence / f"allocation-{i}.json").write_text(allocation)
+                sleep(1.1)
+                capture(f"overview-{i}")
+                assert js("""[...document.querySelectorAll('main [id$="-heading"]')].map(e=>e.id)
+                    .filter(id=>['total-heading','attention-heading','role-allocation-heading','currency-totals-heading','funding-heading','bucket-allocation-heading','institution-totals-heading'].includes(id)).join(',')""") == "total-heading,attention-heading,role-allocation-heading,currency-totals-heading"
+                assert js("!document.querySelector('#attention-heading').open")
+                if i:
+                    js("document.querySelector('#attention-heading summary').click()")
+                    wait("document.querySelector('#attention-heading[open] .attention-list')")
+                    capture("attention")
+                js("document.querySelector('#funding-link').click()")
+                wait("document.querySelector('#funding-heading') && document.querySelector('#bucket-allocation-heading')")
+                capture(f"funding-{i}")
+                js("document.querySelector('#planner-link').click()")
+                wait("document.querySelector('#project')")
+                js("document.querySelector('#funding-link').click()")
+                wait("document.querySelector('#funding-heading')")
+                js("document.querySelector('#overview-link').click()")
+                wait("document.querySelector('#institutions-link')")
+                js("document.querySelector('#institutions-link').click()")
+                wait("document.querySelector('#institution-totals-heading') && document.querySelector('#relationship-minimums-heading')")
+                capture(f"accounts-{i}")
+                record(f"overview_navigation_{i}")
+                js("document.querySelector('.sidebar a[href$=\"/holdings\"]').click()")
+                wait("document.querySelector('#investments-heading')")
+                table = js("document.querySelector('table').innerText")
+                (evidence / f"holdings-{i}.txt").write_text(table)
+                assert "Growth" in table and "Bridge" in table and "Equity" in table
+                if i:
+                    assert "Missing" in table and "FX 1 Aug 2026" in table and "stale" in table.lower()
+                else:
+                    assert "Missing" not in table
+                capture(f"holdings-{i}")
+                record(f"holdings_{i}")
+                if not i:
+                    first = prefix
+                    navigate(prefix + "/holdings?as_of=2026-08-10", ".badge-missing")
+                    assert "10 Aug 2026" in js("document.body.innerText")
+                native(lambda: delegate.choose_(None))
+            second = prefix
+            native(lambda: view.window().setContentSize_((440, 700)))
+            wait("innerWidth <= 450")
+            open_sample(0)
+            assert js("document.documentElement.scrollWidth <= innerWidth")
+            capture("narrow")
+            record("narrow")
+            navigate(first + "/activity/new?type=buy", "input#instrument_id")
+            js("document.querySelector('#instrument_id').focus()")
+            for char, code in zip("govb", [5, 31, 9, 11]):
+                key(char, code)
+            key("\t", 48)
+            wait("document.querySelector('#instrument_id').value.includes('Government bonds')")
+            assert js("document.querySelector('#instrument_id-native').selectedOptions[0].text.includes('GOVB')")
+            js("""let f=document.querySelector('#instrument_id');f.value='shares';
+                  f.dispatchEvent(new Event('change'))""")
+            assert "Government bonds" in js("document.querySelector('#instrument_id').value")
+            record("keyboard_and_ambiguous_ticker")
+            js("document.querySelector('#quantity').form.requestSubmit()")
+            wait("document.querySelector('.error-summary a[href=\"#quantity\"]') && document.activeElement.id === 'quantity'")
+            assert "quantity-error" in js("document.activeElement.getAttribute('aria-describedby')")
+            record("linked_error_focus")
+
+            def download(selector, name):
+                path = evidence / name
+                delegate.save_url = lambda suggested: NSURL.fileURLWithPath_(str(path))
+                js(f"document.querySelector({json.dumps(selector)}).click()")
+                for _ in range(100):
+                    if path.exists() and path.stat().st_size:
+                        return path
+                    sleep(.1)
+                raise AssertionError(name)
+
+            navigate(first + "/holdings", "#investments-heading")
+            csv = download('a[href*="holdings.csv"]', "holdings.csv")
+            assert "Government bonds" in csv.read_text()
+            record("csv")
+            navigate(first + "/settings", "#backup_file")
+            backup = download('a[href$="/backup/export"]', "sample.json")
+            assert json.loads(backup.read_bytes())["version"] == 12
+            record("json")
+            # Restore A over B only in this fresh test directory. Check cancel
+            # preserves the prior records and confirmation really replaces them.
+            navigate(second + "/settings", ".dataset-panel .database-filename")
+            wait("document.querySelector('.dataset-panel .database-filename').textContent.startsWith('B -')")
+            before = download('a[href$="/backup/export"]', "before.json")
+            assert json.loads(before.read_bytes())["tables"] != json.loads(backup.read_bytes())["tables"]
+            delegate.open_urls = lambda: [NSURL.fileURLWithPath_(str(backup))]
+            staging = evidence / "Preview data" / "restore-staging"
+            for cancel in (True, False):
+                js("document.querySelector('#backup_file').click()")
+                wait("document.querySelector('#backup_file').files.length")
+                js("document.querySelector('#backup_file').form.requestSubmit()")
+                wait("document.querySelector('#confirm_restore')")
+                assert len(list(staging.glob('*/*.json'))) == 1
+                if cancel:
+                    js("document.querySelector('[name=cancel]').click()")
+                    wait("document.body.innerText.includes('Restore cancelled')")
+                    after = download('a[href$="/backup/export"]', "cancelled.json")
+                    assert json.loads(after.read_bytes())["tables"] == json.loads(before.read_bytes())["tables"]
+                else:
+                    js("document.querySelector('#confirm_restore').click();document.querySelector('#confirm_restore').form.requestSubmit()")
+                    wait("document.body.innerText.includes('Backup restored')")
+                assert not list(staging.glob('*/*.json'))
+            restored = download('a[href$="/backup/export"]', "restored.json")
+            assert json.loads(restored.read_bytes())["tables"] == json.loads(backup.read_bytes())["tables"]
+            record("cancel_restore_and_round_trip")
+            native(lambda: view.window().setContentSize_((1100, 750)))
+            navigate(first + "/retirement", "a[target=_blank]")
+            js("document.querySelector('a[target=_blank]').click()")
+            for _ in range(50):
+                if native(lambda: len(delegate.windows)) == 2:
+                    break
+                sleep(.1)
+            assert native(lambda: len(delegate.windows)) == 2
+            view = native(lambda: delegate.windows[-1].contentView())
+            wait("document.querySelector('table')")
+            capture("report")
+            pdf = evidence / "report.pdf"
+
+            make_operation = delegate.print_operation
+
+            def print_report(view):
+                operation = make_operation(view)
+                info = operation.printInfo()
+                info.setJobDisposition_(Mac.NSPrintSaveJob)
+                info.dictionary()[Mac.NSPrintJobSavingURL] = NSURL.fileURLWithPath_(str(pdf))
+                operation.setShowsPrintPanel_(False)
+                operation.setShowsProgressPanel_(False)
+
+                return operation
+
+            delegate.print_operation = print_report
+            native(lambda: delegate.printPage_(None))
+            for _ in range(100):
+                if pdf.exists() and b"%%EOF" in pdf.read_bytes()[-512:]:
+                    break
+                sleep(.1)
+            data = pdf.read_bytes()
+            record("printed_bytes", len(data))
+            assert data.startswith(b"%PDF") and b"%%EOF" in data[-512:] and len(data) > 30000
+            native(lambda: view.window().close())
+            view = delegate.main
+            record("report")
+            # Reproduce the benchmark's goal and calculated Flexible capacity.
+            js("document.querySelector('#terminal_legacy_target_amount').value='100';document.querySelector('#project').click()")
+            wait("document.querySelector('#terminal_legacy_target_amount')?.value === '100' && document.querySelector('.retirement-facts').innerText.includes('100.00')")
+            # Today's sample has several FIRE buckets, so the bucket-based solver
+            # differs. Reuse the two-source benchmark's exact spending input.
+            capacity = "33037.16"
+            record("benchmark_flexible", capacity)
+            js("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').click()")
+            wait("document.querySelector('#mc-form')")
+            assert js("document.querySelector('#resilience').value === 'core'")
+            assert js("[...document.querySelector('#resilience').options].slice(0,3).map(o=>o.text).join('|')") == "Adaptive lifestyle|Core only|Full fixed lifestyle"
+            js("""const mode=document.querySelector('#resilience');mode.value='core_only';
+                mode.dispatchEvent(new Event('change'));void 0""")
+            assert js("document.querySelector('#flexible_amount').readOnly")
+            js("document.querySelector('#resilience').scrollIntoView({block:'center'})")
+            capture("core-only")
+            js("""document.querySelector('#resilience').value='core';
+                document.querySelector('#resilience').dispatchEvent(new Event('change'))""")
+            assert not js("document.querySelector('#flexible_amount').readOnly")
+            record("lifestyle_choices")
+            js(f"""document.querySelector('#flexible_amount').value='{capacity}';
+
+                ['equity','income','liquidity','alternatives'].forEach((r,i)=>
+                  document.getElementById(r+'_percent').value=[50,30,10,10][i]);
+                document.querySelector('#mc-form').requestSubmit()""")
+            progress = "Number(document.querySelector('.mc-progress')?.getAttribute('aria-valuenow'))"
+            wait(progress + " > 0", 30)
+            first_update = js(progress)
+            wait(progress + f" > {first_update}")
+            record("stream", [first_update, js(progress)])
+            wait("document.querySelector('#mc-charts canvas') && Chart.getChart(document.querySelector('#mc-charts canvas'))", 100)
+            counts = js("""JSON.stringify([...document.querySelectorAll('.mc-frequency + .meta')].map(e=>parseInt(e.textContent)))""")
+            record("counts", json.loads(counts))
+            assert json.loads(counts) == [459, 362, 529, 628, 459, 362]
+            assert js("document.querySelectorAll('.resilience-strategies tbody tr').length") == 8
+            capture("resilience")
+            js("document.querySelector('#mc-save').click()")
+            wait("document.querySelector('#save-analysis')")
+            js("document.querySelector('#name').value='Synthetic';document.querySelector('#save-analysis button').click()")
+            wait("document.querySelector('[data-view=paths]')")
+            js("document.querySelector('[data-view=paths]').click()")
+            wait("document.querySelector('[data-view=paths][aria-current]') && document.querySelector('.mc-figure canvas')")
+            assert js("""[...document.querySelectorAll('.mc-figure')].every(s=>
+                [...s.querySelectorAll('tbody tr')].every((r,i)=>[...r.querySelectorAll('td')].every(
+                (td,j)=>Number(td.dataset.value)===Chart.getChart(s.querySelector('canvas')).data.datasets[j].data[i])))""")
+            capture("paths")
+            record("saved_path_chart_table")
+            from app.services.local_databases import HEAD, inspect_database, migrate_file
+            folder = evidence / "Preview data"
+            previous = "e8f2a6b0c4d7"
+            migrate_file(folder / "Older.sqlite3", previous)
+            native(lambda: delegate.choose_(None))
+            wait("document.querySelector('[aria-label*=Older]')")
+            js("document.querySelector('[aria-label*=Older]').click()")
+            wait("document.querySelector('form[action$=upgrade]')")
+            js("document.querySelector('form[action$=upgrade] input[type=submit]').click()")
+            wait("document.body.innerText.includes('Your recovery copy is saved at')")
+            copy, = (folder / "upgrade-backups").glob("*.sqlite3")
+            assert inspect_database(copy.parent, copy.name).revision == previous
+            assert inspect_database(folder, "Older.sqlite3").revision == HEAD
+            record("upgrade_and_recovery")
+
+            # Drive the native menu action with disposable panel responses.
+            from app.services.local_databases import fingerprint
+            import shutil
+            external = evidence / "Original.sqlite3"
+            shutil.copyfile(folder / "B - Missing and stale.sqlite3", external)
+            original = fingerprint(external)
+            notices = []
+            delegate.notify_import = lambda title, message: notices.append(title)
+
+            def transfer(path, stem):
+                delegate.pick_database = lambda: path
+                delegate.confirm_import = lambda source: stem
+                native(lambda: delegate.importDatabase_(None))
+
+            transfer(external, None)
+            assert not notices and not (folder / "import-backups").exists()
+            bad = evidence / "Unrelated.db"
+            bad.write_bytes(b"unrelated")
+            transfer(bad, "Rejected")
+            assert notices.pop() == "Import stopped" and not (folder / "Rejected.sqlite3").exists()
+            journal = external.with_name(external.name + "-journal")
+            journal.write_bytes(b"pending")
+            transfer(external, "Pending")
+            assert notices.pop() == "Import stopped" and not (folder / "Pending.sqlite3").exists()
+            journal.unlink()
+            transfer(external, "Imported")
+            wait("document.querySelector('[aria-label*=Imported]')")
+            imported = folder / "Imported.sqlite3"
+            saved, = (folder / "import-backups").glob("*.sqlite3")
+            assert fingerprint(imported) == fingerprint(saved) == original
+            assert not saved.samefile(imported) and not external.samefile(imported)
+            transfer(external, "Imported")
+            assert notices.pop() == "Import stopped" and fingerprint(imported) == original
+            transfer(saved, "Recovered")
+            wait("document.querySelector('[aria-label*=Recovered]')")
+            assert fingerprint(folder / "Recovered.sqlite3") == fingerprint(external) == original
+            record("transfer_cancel_reject_copy_recover")
+
+            from datetime import datetime
+            from desktop.backups import metadata
+            manager = delegate.backups
+            manager.clock = lambda: datetime(2026, 9, 1)
+            js("document.querySelector('[aria-label*=Imported]').click()")
+            wait("document.querySelector('.headline')")
+            current = js("location.pathname.split('/').slice(0,3).join('/')")
+            navigate(current + "/settings", "#automatic-backups")
+            slots = manager.folder(imported)
+            latest = slots / "latest.zip"
+            assert latest.stat().st_size < imported.stat().st_size
+            manager.build = "test-update"
+            manager.seen.clear()
+            manager.check(imported)
+            original_zip = fingerprint(latest)
+            assert fingerprint(slots / "before.zip") == original_zip
+            extra = evidence / "Drive"
+            extra.mkdir()
+            manager.configure(extra)
+            mirror = manager.destination()
+            assert fingerprint(mirror / "Imported.sqlite3.zip") == original_zip
+            for day in range(2, 14):
+                manager.clock = lambda: datetime(2026, 9, day)
+                if day == 12:
+                    extra.rename(evidence / "Unplugged")
+                js(f"""window.posted=false;void fetch('{current}/values/price', {{
+                    method:'POST',body:new URLSearchParams({{
+                    csrf_token:document.querySelector('[name=csrf_token]').value,
+                    instrument_id:'1',effective_date:'2026-09-{day:02}',currency_code:'USD',
+                    price_amount:'{day}.123456'}})}}).then(r=>window.posted=r.redirected)""")
+                wait("window.posted")
+                assert len(list(slots.glob("*.zip"))) <= 4
+                if day == 12:
+                    assert imported in manager.errors
+                    (evidence / "Unplugged").rename(extra)
+            assert imported not in manager.errors
+            assert fingerprint(latest) == fingerprint(mirror / "Imported.sqlite3.zip")
+            assert fingerprint(slots / "before.zip") == original_zip
+            times = {p.stem: metadata(p, True)["time"][:10] for p in slots.glob("*.zip")}
+            assert times == {"latest": "2026-09-13", "previous": "2026-09-12",
+                             "weekly": "2026-09-08", "before": "2026-09-01"}, times
+            manager.configure(None)
+            js("location.reload()")
+            wait("document.querySelectorAll('#automatic-backups dt').length === 4")
+            js("document.querySelector('#automatic-backups').scrollIntoView()")
+            capture("backups")
+            record("rotation", times)
+            transfer(latest, "FromZIP")
+            wait("document.querySelector('[aria-label*=FromZIP]')")
+            assert fingerprint(folder / "FromZIP.sqlite3") == metadata(latest)["digest"]
+            damaged = evidence / "broken.zip"
+            damaged.write_bytes(latest.read_bytes()[:500])
+            transfer(damaged, "Broken")
+            assert notices.pop() == "Import stopped" and not (folder / "Broken.sqlite3").exists()
+            record("zip_recovery")
+
+            def plain_view():
+                config = delegate.configuration.copy()
+                config.defaultWebpagePreferences().setAllowsContentJavaScript_(False)
+                plain = delegate.new_window(config)
+                url = NSURL.URLWithString_(delegate.origin + first + "/activity/new?type=buy")
+                plain.loadRequest_(NSURLRequest.requestWithURL_(url))
+                return plain
+
+            view = native(plain_view)
+            wait("document.querySelector('select#instrument_id')")
+            assert js("!document.querySelector('#instrument_id').hidden && !document.querySelector('#instrument_id-list')")
+            record("plain_select")
+            record("passed")
+            key("q", 12, Mac.NSEventModifierFlagCommand)
+            sleep(2)
+            raise AssertionError("Command-Q did not terminate")
+
+        except Exception:
+            traceback.print_exc()
+            record("failed")
+            try:
+                capture("failure")
+                print(js("document.body?.innerText.slice(0,1400)"), flush=True)
+            finally:
+                NSOperationQueue.mainQueue().addOperationWithBlock_(lambda: Mac.NSApp.terminate_(None))
+
+    Thread(target=run, daemon=True).start()

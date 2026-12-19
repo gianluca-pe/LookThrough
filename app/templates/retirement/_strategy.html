@@ -1,0 +1,7 @@
+{% macro strategy_name(result, plan) -%}
+{%- if result.resilience -%}
+Adaptive lifestyle{{ ' + final-age goal' if result.resilience.priority == 'legacy' else '' }}
+{%- else -%}
+{{ 'Full fixed lifestyle' if plan.flexible_amount else 'Core only' }}
+{%- endif -%}
+{%- endmacro %}

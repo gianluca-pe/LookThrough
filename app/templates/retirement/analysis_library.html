@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from 'retirement/_strategy.html' import strategy_name %}
 {% from '_macros.html' import wt_field, wt_checkbox, error_summary %}
 {% block title %}Monte Carlo · Saved analyses{% endblock %}
 {% block heading %}{{ 'Save analysis' if form else 'Saved analyses' }}{% endblock %}
@@ -10,7 +11,7 @@
 {% if form %}
 <section class="card">
 <h2>Slot {{ slot or '—' }} · {{ 'Replace analysis' if current else 'New analysis' }}</h2>
-<p>Portfolio as of {{ context.experiment.basis.as_of_date|display_date }} · USD {{ context.experiment.starting_capital|money_amount }} · Flexible USD {{ context.experiment.basis.plan.flexible_amount|money_amount }}/year · {{ context.result.resilience.label if context.result.resilience else 'Fixed only' }}</p>
+<p>Portfolio as of {{ context.experiment.basis.as_of_date|display_date }} · USD {{ context.experiment.starting_capital|money_amount }} · Flexible USD {{ context.experiment.basis.plan.flexible_amount|money_amount }}/year · {{ strategy_name(context.result, context.experiment.basis.plan) }}</p>
 <form method="post" action="{{ url_for('monte_carlo.save') }}" novalidate id="save-analysis">
 {{ form.hidden_tag() }}<input type="hidden" name="run" value="{{ run_token }}"><input type="hidden" name="slot" value="{{ slot or '' }}">
 {{ error_summary(form) }}
@@ -56,8 +57,8 @@
 {% if not form %}
 {% set data=summaries[i] %}{% set study=data.result.analysis[0] %}
 <p>USD {{ data.experiment.starting_capital|money_amount }} · Flexible {{ data.experiment.basis.plan.flexible_amount|money_amount }}/yr</p>
-<div class="meta">{{ data.result.resilience.label if data.result.resilience else 'Fixed only' }} · Core covered in current mix</div>
-<strong>Fixed {{ study[0].core_share|percentage_amount }}%{% if study|length > 1 %} · Adaptive {{ study[1].core_share|percentage_amount }}%{% endif %}</strong>
+<div class="meta">{{ strategy_name(data.result, data.experiment.basis.plan) }} · Core covered in current mix</div>
+<strong>{{ 'Fixed' if data.experiment.basis.plan.flexible_amount else 'Core only' }} {{ study[0].core_share|percentage_amount }}%{% if study|length > 1 %} · Adaptive {{ study[1].core_share|percentage_amount }}%{% endif %}</strong>
 {% endif %}{% endif %}
 </div></div>
 {% endfor %}

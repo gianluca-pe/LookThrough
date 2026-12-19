@@ -4,7 +4,7 @@
 {% block content %}
 <div class="retirement-report">
 <p class="lede">A review from {{ inputs.base_date|display_date }}. Revisit with updated balances and assumptions as life changes.</p>
-<p>Use your browser's Print command to print or save this report. <a href="{{ url_for('retirement.index') }}">Back to Retirement</a></p>
+<p>Use {% if config.MAC_APP %}File → Print (⌘P){% else %}your browser's Print command{% endif %} to print or save this report. <a href="{{ url_for('retirement.index') }}">Back to Retirement</a></p>
 <section class="card"><h2>Inputs and calculation</h2>
 <dl class="kv">{% for name, label in [('base_date','Portfolio and purchasing-power date'),('currency_code','Currency'),('current_age_years','Current age'),('withdrawal_start_age_years','Retirement age'),('final_age_years','Final-age boundary'),('core_amount','Annual Core, today money'),('annual_savings_amount','Annual working-year savings, fixed nominal amount'),('terminal_legacy_target_amount','Money left, today money')] %}<dt>{{ label }}</dt><dd>{{ inputs[name] }}</dd>{% endfor %}
 <dt>One inflation rate</dt><dd>{{ inputs.inflation_decimal|percentage_amount(2) }}%</dd>

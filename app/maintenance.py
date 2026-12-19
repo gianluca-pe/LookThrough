@@ -55,10 +55,12 @@ def _table_counts() -> dict[str, int]:
 def settings() -> str:
     portfolio = _current_portfolio()
     counts = _table_counts()
+    backups = current_app.config.get('MAC_BACKUPS')
     from app.services.retirement_plans import adopted_plan, plan_details
     return render_template(
         "maintenance/settings.html",
         portfolio=portfolio,
+        automatic=backups.status(Path(current_app.config['DATASET_PATH'])) if backups else None,
         retirement_plan=plan_details(adopted_plan(portfolio.id)) if portfolio else None,
         table_counts=counts,
         total_records=sum(counts.values()),

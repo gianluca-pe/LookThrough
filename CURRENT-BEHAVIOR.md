@@ -87,7 +87,22 @@ Asset allocation card and Settings’ Portfolio settings section; both links ret
 the selected database. Target comparisons and chart bands are withheld when
 included values are missing or unclassified.
 
-Overview's ten-year reserve assessment compares
+Overview orders included value, collapsed Attention, asset allocation and
+source currency. The disclosure shows counts for missing and stale data,
+classification, deposits, accounts and retirement as applicable. Opening
+it exposes the existing corrective actions. The shared spending inputs
+provide retirement alerts without running the reserve waterfall here.
+
+Accounts shows Value by institution between the account list and
+relationship minimums. Percentages use the known included total and
+portfolio shares. Missing amounts and undefined percentages stay explicit.
+Commercial minimums continue to use full eligible balances. Reporting
+currency selections on Accounts, Overview and Funding & buckets affect
+the current view only. Overview's related links preserve the date and
+currency. The planner keeps its own plan inputs and review requirements.
+
+Retirement → Funding & buckets contains FIRE buckets and the ten-year
+reserve assessment at `/retirement/funding`. The assessment compares
 Now with three years of Core and Bridge with seven years of Core, held constant in
 the selected date's purchasing power (zero real return). Without an adopted plan,
 the unsplit annual spending budget is identified explicitly. Negative sourced cash
@@ -238,19 +253,28 @@ historical data and use no live portfolio or simulation cache.
 
 ### Retirement resilience
 
-Before running a comparison, choose **Fixed spending only** (the default),
-**Protect Core** or **Protect Core and the final-age goal**. Either priority adds
-two strategies for each allocation alongside the existing fixed-spending result.
-Every strategy sees the same 1,000 market sequences. Core only sets Flexible to
-zero throughout retirement. Adaptive spending changes only the Flexible budget.
-The analysis never modifies the reviewed target or adopted plan.
+New Monte Carlo setups default to **Adaptive lifestyle**. It adjusts
+Flexible spending to protect Core and includes both comparison strategies.
+**Core only** tests zero Flexible regardless of the entered allowance.
+**Full fixed lifestyle** attempts Core and the entire inflation-adjusted
+Flexible budget every year. **Adaptive lifestyle + final-age goal** adds
+the final capital target to the adaptive spending rule. Both adaptive
+options take longer because they run all three strategies for each mix.
+
+Adaptive results lead with adaptive Core coverage. Capital and Risk open
+on the adaptive strategy unless a link selects a specific strategy.
+The fixed baseline remains available for comparison. Core-only runs use
+the existing fixed calculation with zero Flexible. Historical fixed runs
+with zero Flexible are also shown as Core only. Saved results and signed
+links retain their original calculations. Each strategy uses the same
+1,000 market sequences. The adopted plan stays unchanged.
 
 At the beginning of each withdrawal year, the adaptive rule considers 100%, 75%,
 50%, 25% and zero of that year's original inflation-adjusted Flexible budget.
 It tests holding each level for the remaining retirement, using the portfolio
 at that boundary, access and maturity dates, outstanding obligations, scheduled
 income and entered nominal role growth rates. Each mix uses its own weights.
-Protect Core allows a zero ending balance. The second priority requires the
+Adaptive lifestyle allows a zero ending balance. The goal option requires the
 entered final-age capital goal in the forecast. Both report actual simulated
 goal attainment independently of any spending gaps.
 
@@ -345,3 +369,50 @@ The Finder launcher waits up to 60 seconds, with progress messages, and probes
 loopback directly regardless of curl configuration or proxy environment variables.
 Early exits report the server status; timeout reports the readiness-check error
 and stops the attempted server. Direct `./run.sh` startup has no readiness timeout.
+
+## Mac Beta 1
+
+The Mac app runs the same chooser and portfolio services in a private
+WKWebView session. Waitress binds to a macOS-assigned port on 127.0.0.1.
+A direct health check precedes the chooser. The initial native request sets
+a random per-launch HTTP-only cookie in the ephemeral WebKit store. The
+app requires it for portfolio access. The health check stays public on
+loopback. Navigation and report windows stay on that exact origin.
+Host validation, dataset links and CSRF checks remain in force.
+Closing the main window or quitting stops the listener. Startup failures
+offer retry or quit. One process holds a lock on the data directory.
+
+The app starts empty in `~/Library/Application Support/LookThrough/`.
+The chooser, per-file Flask apps, restore staging, upgrade copies and
+temporary migrations use this tree. No preview or browser files are
+discovered automatically. The native import command copies a selected
+SQLite file from a stopped installation. It checks source identity and
+content before and after copying, rejects pending SQLite journals and
+validates the staged database through the chooser. It compares SHA-256
+digests of the source, working copy and independent recovery copy.
+It publishes the recovery file in import-backups before linking the new
+working file without overwriting any existing name. Interrupted imports
+may leave temporary files or an extra recovery copy. Older supported
+versions still require explicit upgrade. See the README for rollback.
+
+Only verification mode creates sample files in a temporary directory.
+The original browser launchers, schema, backup format, calculations and
+manual public FX behavior are unchanged.
+
+### Automatic Mac backups (build 3)
+
+On first opening a database and after POST requests, the Mac app checks
+for changes. Settings also checks for pending work. A changed SQLite
+snapshot replaces latest.zip. At the next changed local calendar day,
+Latest becomes Previous. The outgoing Previous seeds Weekly and replaces
+it when the two snapshot dates are at least seven days apart. Idle days
+create no files. The first build records a marker. A subsequent build
+change also preserves the opening snapshot in before.zip. The limit is
+four ZIPs per database filename, excluding temporary workspace, manual
+exports and separate import and schema upgrade recovery files.
+
+The optional folder starts disabled. Choosing a folder creates a unique
+subfolder for the latest copy of each database opened in this session
+and on future opens. A failed copy warns the user and leaves committed
+edits intact. Recovery verifies the ZIP contents and follows the existing
+SQLite import process, including its independent recovery copy.
