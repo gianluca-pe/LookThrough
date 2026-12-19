@@ -238,19 +238,28 @@ historical data and use no live portfolio or simulation cache.
 
 ### Retirement resilience
 
-Before running a comparison, choose **Fixed spending only** (the default),
-**Protect Core** or **Protect Core and the final-age goal**. Either priority adds
-two strategies for each allocation alongside the existing fixed-spending result.
-Every strategy sees the same 1,000 market sequences. Core only sets Flexible to
-zero throughout retirement. Adaptive spending changes only the Flexible budget.
-The analysis never modifies the reviewed target or adopted plan.
+New Monte Carlo setups default to **Adaptive lifestyle**. It adjusts
+Flexible spending to protect Core and includes both comparison strategies.
+**Core only** tests zero Flexible regardless of the entered allowance.
+**Full fixed lifestyle** attempts Core and the entire inflation-adjusted
+Flexible budget every year. **Adaptive lifestyle + final-age goal** adds
+the final capital target to the adaptive spending rule. Both adaptive
+options take longer because they run all three strategies for each mix.
+
+Adaptive results lead with adaptive Core coverage. Capital and Risk open
+on the adaptive strategy unless a link selects a specific strategy.
+The fixed baseline remains available for comparison. Core-only runs use
+the existing fixed calculation with zero Flexible. Historical fixed runs
+with zero Flexible are also shown as Core only. Saved results and signed
+links retain their original calculations. Each strategy uses the same
+1,000 market sequences. The adopted plan stays unchanged.
 
 At the beginning of each withdrawal year, the adaptive rule considers 100%, 75%,
 50%, 25% and zero of that year's original inflation-adjusted Flexible budget.
 It tests holding each level for the remaining retirement, using the portfolio
 at that boundary, access and maturity dates, outstanding obligations, scheduled
 income and entered nominal role growth rates. Each mix uses its own weights.
-Protect Core allows a zero ending balance. The second priority requires the
+Adaptive lifestyle allows a zero ending balance. The goal option requires the
 entered final-age capital goal in the forecast. Both report actual simulated
 goal attainment independently of any spending gaps.
 

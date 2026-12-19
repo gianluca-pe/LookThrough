@@ -123,3 +123,23 @@ def test_signed_resilience_reports_and_cache_are_isolated(app, client):
             if choice != 'fixed':
                 assert f'data-priority="{choice}"'.encode() in page.data
     assert len(app.extensions['monte_carlo_summaries'][0]) == 3
+
+
+def test_core_only_ignores_discretionary_allowance_without_javascript(app, client):
+    with app.app_context():
+        seed('300')
+    _, page, fields = _entry(client)
+    assert b'<option selected value="core">Adaptive lifestyle</option>' in page.data
+    url = '/retirement/monte-carlo'
+    def submit(mode, amount):
+        response = client.post(url, data=dict(fields, resilience=mode, flexible_amount=amount))
+        assert response.status_code == 302
+        return client.get(response.location).get_data(as_text=True)
+    essentials = submit('core_only', '80')
+    assert 'Core only' in essentials and 'Annual Flexible tested: <strong>USD 0.00' in essentials
+    assert 'id="mc-resilience"' not in essentials
+    submit('fixed', '0')
+    assert len(app.extensions['monte_carlo_summaries'][0]) == 1
+    full = submit('fixed', '80')
+    assert 'Full fixed lifestyle' in full and 'Annual Flexible tested: <strong>USD 80.00' in full
+    assert len(app.extensions['monte_carlo_summaries'][0]) == 2

@@ -98,8 +98,9 @@ node tests/monte_carlo_browser.cjs
 
 The Monte Carlo browser check selects legacy protection by keyboard, exercises
 the full streamed run, checks the annual policy counts against the path count,
-compares the results and report, then runs Protect Core with zero Flexible
-without JavaScript. Keep its output and the synthetic `/tmp/lt-mc-*.png` captures
+compares the results and report, then selects Core only with a nonzero allowance
+and verifies zero Flexible without JavaScript. The Mac test checks the default,
+choice order and read-only amount, then runs Adaptive lifestyle. Keep its output and the synthetic `/tmp/lt-mc-*.png` captures
 for verification. `tests/test_retirement_resilience.py` exercises priority,
 recovery timing, access restrictions, cash flows, zero targets and signed reports.
 

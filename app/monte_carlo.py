@@ -183,19 +183,25 @@ def _workspace(report=False, saving=False):
         if (payload['fields'].get('resilience', 'fixed') != 'fixed'
                 and payload.get('policy_version') != POLICY_VERSION):
             abort(400, 'The spending rule changed. Run a fresh comparison.')
+        # Signed comparisons predating the strategy selector used fixed spending.
+        initial['resilience'] = 'fixed'
         initial.update(payload['fields'])
     # GET includes a fresh CSRF token for the next POST; signed GET inputs are
     # validated separately with CSRF disabled because GET performs no write.
-    form = MonteCarloForm() if submitting else MonteCarloForm(MultiDict(initial))
+    inputs = request.form.copy() if submitting else MultiDict(initial)
+    if inputs.get('resilience') == 'core_only':
+        # Core alone is the existing fixed policy with a zero discretionary target.
+        inputs['flexible_amount'] = '0'
+    form = MonteCarloForm(inputs)
     if submitting or payload:
-        valid = form.validate() if submitting else MonteCarloForm(MultiDict(initial), meta={'csrf': False}).validate()
+        valid = form.validate() if submitting else MonteCarloForm(inputs, meta={'csrf': False}).validate()
         if form.source_digest.data != digest:
             return render_template('retirement/changed.html', portfolio_name=portfolio.name), 409
         if payload and not valid:
             abort(400, 'The comparison inputs are invalid. Run a new comparison.')
         if valid:
             experiment = prepare_experiment(basis, summary, form.flexible_amount.data,
-                                            resilience=form.resilience.data)
+                                            resilience='fixed' if form.resilience.data == 'core_only' else form.resilience.data)
         if valid and submitting:
             fields = {name: str(form[name].data) for name in ('flexible_amount', 'resilience', *(role + '_percent' for role in ROLES))}
             token = _serializer().dumps({'version': MODEL_VERSION, 'path_count': PATH_COUNT, 'review': review_token,
@@ -270,7 +276,7 @@ def _results(context, portfolio, *, item=None, run_token=None, review_token=None
     if mix not in (0, 1):
         abort(400)
     strategies = result['analysis'][mix]
-    strategy = request.args.get('strategy', 0, type=int)
+    strategy = request.args.get('strategy', 1 if result.get('resilience') else 0, type=int)
     if not 0 <= strategy < len(strategies):
         abort(400)
     money_basis = 'nominal' if request.args.get('money') == 'nominal' else 'real'

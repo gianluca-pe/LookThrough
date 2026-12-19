@@ -9,7 +9,6 @@ from wtforms.validators import DataRequired, InputRequired, Length, NumberRange,
 from app.form_fields import DecimalField
 from app.planning_forms import RetirementProjectionForm
 from app.services.retirement_plans import PlanValidationError, validate_plan, validate_income, RULE_FIELDS, SPENDING_POLICIES
-from app.services.retirement_resilience import PRIORITIES
 
 
 def number(label, maximum=None):
@@ -203,8 +202,12 @@ class MonteCarloForm(MonteCarloAllocationForm):
     review = HiddenField(validators=[InputRequired()])
     source_digest = HiddenField(validators=[InputRequired()])
     flexible_amount = number("Annual Flexible to test — today's USD")
-    resilience = SelectField("Retirement resilience", default="fixed",
-                             choices=[("fixed", "Fixed spending only"), *PRIORITIES.items()])
+    resilience = SelectField("Spending strategy", default="core", choices=[
+        ("core", "Adaptive lifestyle"),
+        ("core_only", "Core only"),
+        ("fixed", "Full fixed lifestyle"),
+        ("legacy", "Adaptive lifestyle + final-age goal"),
+    ])
     run_comparison = SubmitField("Run comparison")
 
     def __init__(self, *args, **kwargs):

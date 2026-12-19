@@ -1,4 +1,4 @@
-<section class="card"><h2>How much capital remains with fixed spending?</h2><p>USD in {{ basis.as_of_date|display_date }} purchasing power. The bands show the 10th–90th percentiles at each age; the line shows the median. They are distributions, not individual paths or guaranteed limits.</p>
+<section class="card"><h2>How much capital remains with {{ 'the full fixed lifestyle' if p.flexible_amount else 'Core only' }}?</h2><p>USD in {{ basis.as_of_date|display_date }} purchasing power. The bands show the 10th–90th percentiles at each age; the line shows the median. They are distributions, not individual paths or guaranteed limits.</p>
 <p>Goal at age {{ experiment.basis.plan.final_age_years }}: <strong>USD {{ result.legacy_real|money_amount }} today = USD {{ result.legacy_nominal|money_amount }} nominal</strong>. The dashed reference is an end goal, not an annual minimum.</p>
 <div id="mc-charts" data-chart="monte-carlo" data-values="{{ chart|tojson|forceescape }}">
 <div class="mc-chart-grid">{% for allocation in result.allocations %}{% set index = loop.index0 %}{% set last = allocation.rows[-1] %}<section class="mc-chart-panel"><h3>{{ allocation.label }}</h3>

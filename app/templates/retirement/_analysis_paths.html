@@ -14,7 +14,7 @@
 </form>
 <div class="analysis-links">
 {% for s in strategies %}{% for label,n in s.examples.items() %}
-<a href="{{ link('paths',path=n) }}">{{ s.label }} · {{ label }} (#{{ n }})</a>
+<a href="{{ link('paths',path=n) }}">{{ s.label if result.resilience else strategy_name(result,p) }} · {{ label }} (#{{ n }})</a>
 {% endfor %}{% endfor %}</div>
 </section>
 {% if path %}
@@ -27,7 +27,7 @@
 {% set _=gaps.append([age]+(path.histories|map(attribute=i)|map(attribute=1)|list)) %}
 {% endif %}
 {% endfor %}
-{% set labels=strategies|map(attribute='label')|list %}
+{% set labels=strategies|map(attribute='label')|list if result.resilience else [strategy_name(result,p)] %}
 {{ figure('Path ' ~ path_number ~ ' · Capital','line','Nominal USD','Age at year-end',labels,capital) }}
 {{ figure('Flexible paid','line','Nominal USD','Age at withdrawal',labels,flexible) }}
 {{ figure('Unpaid Core','line','Nominal USD','Age at withdrawal',labels,gaps) }}
@@ -35,7 +35,7 @@
 <div class="table-wrap"><table class="data"><thead><tr><th scope="col">Age at start</th>{% for role in roles %}<th class="num" scope="col">{{ role|capitalize }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in path.returns %}<tr><th scope="row">{{ p.current_age_years+loop.index0 }}</th>{% for role in roles %}<td class="num">{{ row[role]|percentage_amount(4) }}%</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 {% for s in strategies %}{% set i=loop.index0 %}
-<details class="disclosure"><summary>{{ s.label }} · decisions and payments</summary>
+<details class="disclosure"><summary>{{ s.label if result.resilience else strategy_name(result,p) }} · decisions and payments</summary>
 <div class="table-wrap"><table class="data"><caption>Nominal USD at each withdrawal. Supported shows the highest level allowed by the forecast.</caption>
 <thead><tr><th scope="col">Age</th>{% for label in ['Supported','Budget level','Core paid','Core gap','Flexible budget','Flexible paid'] %}<th class="num" scope="col">{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in path.histories[i] %}

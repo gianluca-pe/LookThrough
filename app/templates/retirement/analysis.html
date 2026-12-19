@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'retirement/_strategy.html' import strategy_name %}
 {% block title %}{{ views[view] }} · Monte Carlo{% endblock %}
 {% block heading %}{{ item.name if item else 'Monte Carlo analysis' }}{% endblock %}
 {% block scripts %}
@@ -23,7 +24,7 @@
 <div><span>Flexible / year</span><strong>{{ p.flexible_amount|money_amount }}</strong></div>
 <div><span>Retirement</span><strong>Age {{ p.withdrawal_start_age_years }}–{{ p.final_age_years }}</strong></div>
 </div>
-<div>{{ result.resilience.label if result.resilience else 'Fixed spending only' }} · Final goal USD {{ result.legacy_real|money_amount }} · All targets in {{ basis.as_of_date|display_date }} USD</div>
+<div>{{ strategy_name(result, p) }} · Final goal USD {{ result.legacy_real|money_amount }} · All targets in {{ basis.as_of_date|display_date }} USD</div>
 </div>
 {% if item and item.notes %}<p class="mc-note">{{ item.notes }}</p>{% endif %}
 {% if basis.status == 'stale' %}<p class="notice">Some values or FX rates were stale at the time of this run. See Assumptions.</p>{% endif %}

@@ -261,8 +261,19 @@ def exercise(delegate, evidence):
             record("benchmark_flexible", capacity)
             js("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').click()")
             wait("document.querySelector('#mc-form')")
+            assert js("document.querySelector('#resilience').value === 'core'")
+            assert js("[...document.querySelector('#resilience').options].slice(0,3).map(o=>o.text).join('|')") == "Adaptive lifestyle|Core only|Full fixed lifestyle"
+            js("""const mode=document.querySelector('#resilience');mode.value='core_only';
+                mode.dispatchEvent(new Event('change'));void 0""")
+            assert js("document.querySelector('#flexible_amount').readOnly")
+            js("document.querySelector('#resilience').scrollIntoView({block:'center'})")
+            capture("core-only")
+            js("""document.querySelector('#resilience').value='core';
+                document.querySelector('#resilience').dispatchEvent(new Event('change'))""")
+            assert not js("document.querySelector('#flexible_amount').readOnly")
+            record("lifestyle_choices")
             js(f"""document.querySelector('#flexible_amount').value='{capacity}';
-                document.querySelector('#resilience').value='legacy';
+
                 ['equity','income','liquidity','alternatives'].forEach((r,i)=>
                   document.getElementById(r+'_percent').value=[50,30,10,10][i]);
                 document.querySelector('#mc-form').requestSubmit()""")

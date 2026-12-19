@@ -23,7 +23,8 @@ See [release notes](RELEASE-NOTES.md) for verification and limitations.
   and explicitly adopt a target without automatically following the maximum.
 - Compares current and alternative allocations across 1,000 repeatable USD Monte
   Carlo paths, with streamed progress, printable reports and table equivalents.
-- Tests retirement resilience with fixed, adaptive and Core-only spending. Choose
+- Starts new Monte Carlo runs with Adaptive lifestyle. Choose Core only for
+  zero discretionary spending or Full fixed lifestyle for the full budget. Choose
   whether Flexible cuts should also protect the final-age goal. See how often
   Core stays covered, how much Flexible is paid and how long cuts last.
 - Explores retirement spending, capital ranges, Core shortfall timing and individual
