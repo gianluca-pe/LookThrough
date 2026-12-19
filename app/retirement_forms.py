@@ -37,7 +37,7 @@ class RetirementPlanForm(RetirementProjectionForm):
     middle_multiplier_percent = number("From the first trigger up to the second: spend this share (%)", 200)
     upper_multiplier_percent = number("At or above the second trigger: spend this share (%)", 200)
     terminal_legacy_target_currency_code = StringField("Legacy target currency", validators=[Optional(), Length(min=3, max=3)])
-    confirm_adoption = BooleanField("Use these assumptions and Core + Flexible spending for Retirement and Overview")
+    confirm_adoption = BooleanField("Adopt this retirement plan and use its Core budget for Funding & buckets")
     preview_plan = SubmitField("Review plan")
     save_projection = SubmitField("Adopt plan and project")
 

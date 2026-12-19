@@ -207,7 +207,7 @@
     {% endfor %}
     <p class="hint">Use nominal total returns with any ongoing investment costs already reflected. Dividend income and FD principal already represented by portfolio capital must not be added again as external income. Future FX is held constant at the selected portfolio date.</p>
     {% if preview %}<div class="card" role="status"><h3{% if not focus.used and not as_of_error and not form.confirm_adoption.errors %} tabindex="-1" autofocus{% endif %}>Review adoption</h3>
-      <p>Desired annual spending: {{ money({"amount": preview.total_amount, "currency": preview.currency}) }} at {{ preview.base_date|display_date }}. Retirement and Overview will use this plan. Overview funds the full desired budget; income and Flexible reductions affect the retirement projection.</p>
+      <p>Desired annual spending: {{ money({"amount": preview.total_amount, "currency": preview.currency}) }} at {{ preview.base_date|display_date }}. The reserve assessment uses Core spending. Income and Flexible adjustments affect the retirement projection.</p>
       <p>Spending approach: <strong>{{ "keep my planned Flexible budget" if preview.spending_policy == "full_budget" else "apply my spending adjustment rules" }}</strong>. Your legacy objective compares the ending balance; it does not automatically set spending.</p>
       <p>The comparison and annual paths above still use your saved assumptions; they update only when you adopt this plan.</p>
       {{ wt_checkbox(form.confirm_adoption, autofocus=(true if form.confirm_adoption.errors and not focus.used and not as_of_error else false)) }}

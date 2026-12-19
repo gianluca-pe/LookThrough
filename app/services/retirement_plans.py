@@ -165,7 +165,7 @@ def validate_plan(data):
 
 def save_plan(portfolio_id, data, *, confirmed):
     if confirmed is not True:
-        raise PlanValidationError("confirm_adoption", "Confirm that this plan supplies Retirement and Overview spending.")
+        raise PlanValidationError("confirm_adoption", "Confirm that the planner and reserve assessment should use this plan.")
     if db.session.get(Portfolio, portfolio_id) is None:
         raise PlanValidationError("portfolio_id", "Portfolio was not found.")
     values = validate_plan(data)

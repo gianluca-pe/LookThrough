@@ -35,6 +35,7 @@ from app.services.cash import (
     confirm_cash,
     resolve_cash,
 )
+from app.portfolio_views import reporting_view, value_breakdown_chart
 from app.services.portfolio_summary import build_portfolio_summary
 from app.services.relationships import (
     evaluate_relationship_rule,
@@ -218,7 +219,8 @@ def index() -> str:
         return redirect(url_for("setup.show"))
     as_of = _as_of_date()
     accounts, sort_by, direction = _index_accounts(portfolio.id)
-    portfolio_summary = build_portfolio_summary(portfolio, as_of)
+    view = reporting_view(portfolio, as_of)
+    portfolio_summary = view["summary"]
     summaries_by_account = {
         row["account_id"]: row
         for row in portfolio_summary["account_summaries"]
@@ -246,6 +248,12 @@ def index() -> str:
         )
     return render_template(
         "accounts/index.html",
+        **view,
+        institution_chart=value_breakdown_chart(
+            portfolio_summary["reporting_totals_by_institution"],
+            label_key="institution_name",
+            reporting_currency=portfolio_summary["reporting_currency"],
+        ),
         accounts=[
             _account_vm(
                 portfolio.id,
@@ -259,7 +267,7 @@ def index() -> str:
         sort_by=sort_by,
         sort_direction=direction,
         portfolio_name=portfolio.name,
-        reporting_currency=portfolio.reporting_currency_code,
+        reporting_currency=portfolio_summary["reporting_currency"],
         relationship_rows=relationship_rows,
     )
 

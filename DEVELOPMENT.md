@@ -222,7 +222,18 @@ command above checks the generated assertions and process exit. It needs an
 interactive Mac session, Chrome, Node 22+ and free loopback port 5001.
 It starts run.sh in a temporary copy with independently generated samples.
 It launches the bundle through Launch Services and compares both
-Overview charts and tables and both Holdings tables with headless Chrome.
+Overview allocation charts and tables and both Holdings tables with headless Chrome.
+Native checks verify the four Overview sections, collapsed alerts, and links
+to Funding & buckets, Planner and Accounts. Inspect the numbered screenshots
+and attention.png in the printed evidence folder.
+
+For reserve checks, run `.venv/bin/python tests/funding_demo.py --state surplus --port 5191`
+and `node tests/funding_browser.cjs 5191 surplus` in separate terminals.
+Repeat with growth, partial or timing in both commands. The browser script
+checks keyboard navigation from Overview, reduced motion, chart/table agreement,
+390px width and reporting currency recovery without JavaScript. It writes
+`/tmp/lt-funding-<state>-desktop.png` and the corresponding narrow capture.
+
 The lifecycle checks launch additional bundle copies under a temporary HOME,
 stop only those test processes, and measure time to HTTP health. The
 replacement check uses two copies of the same build by default. To check

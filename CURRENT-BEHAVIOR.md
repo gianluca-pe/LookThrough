@@ -87,7 +87,22 @@ Asset allocation card and Settings’ Portfolio settings section; both links ret
 the selected database. Target comparisons and chart bands are withheld when
 included values are missing or unclassified.
 
-Overview's ten-year reserve assessment compares
+Overview orders included value, collapsed Attention, asset allocation and
+source currency. The disclosure shows counts for missing and stale data,
+classification, deposits, accounts and retirement as applicable. Opening
+it exposes the existing corrective actions. The shared spending inputs
+provide retirement alerts without running the reserve waterfall here.
+
+Accounts shows Value by institution between the account list and
+relationship minimums. Percentages use the known included total and
+portfolio shares. Missing amounts and undefined percentages stay explicit.
+Commercial minimums continue to use full eligible balances. Reporting
+currency selections on Accounts, Overview and Funding & buckets affect
+the current view only. Overview's related links preserve the date and
+currency. The planner keeps its own plan inputs and review requirements.
+
+Retirement → Funding & buckets contains FIRE buckets and the ten-year
+reserve assessment at `/retirement/funding`. The assessment compares
 Now with three years of Core and Bridge with seven years of Core, held constant in
 the selected date's purchasing power (zero real return). Without an adopted plan,
 the unsplit annual spending budget is identified explicitly. Negative sourced cash

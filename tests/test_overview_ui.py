@@ -513,13 +513,19 @@ def test_overview_institution_and_currency_charts_match_exact_tables(
         db.session.commit()
 
     body = client.get("/overview").get_data(as_text=True)
-    assert body.count('data-chart="value-breakdown"') == 2
-    institution = body.split('id="institution-totals-heading"', 1)[1].split(
+    assert body.count('data-chart="value-breakdown"') == 1
+    assert 'id="institution-totals-heading"' not in body
+    accounts = client.get('/accounts?as_of=2026-08-09').get_data(as_text=True)
+    assert accounts.count('data-chart="value-breakdown"') == 1
+    assert_no_inline_script(accounts, OVERVIEW_CHART_SCRIPTS)
+    institution = accounts.split('id="institution-totals-heading"', 1)[1].split(
         "</section>", 1
     )[0]
     currency = body.split('id="currency-totals-heading"', 1)[1].split(
         "</section>", 1
     )[0]
+    assert 'data-percentages="[69.0, 31.0]"' in institution
+    assert "69.0%" in institution and "31.0%" in institution
     assert "Broker" in institution and "10,000.00" in institution
     assert "US Bank" in institution and "4,500.00" in institution
     assert "EUR" in currency and "10,000.00" in currency
@@ -776,6 +782,11 @@ def test_reporting_view_override_revalues_and_preserves_as_of(
     assert 'value="USD" selected' in ccy_input
     assert '<input type="hidden" name="as_of" value="2026-08-02">' in body
     assert '<input type="hidden" name="ccy" value="USD">' in body
+    assert '/retirement/funding?as_of=2026-08-02&amp;ccy=USD' in body
+    assert '/accounts?as_of=2026-08-02&amp;ccy=USD#institution-totals-heading' in body
+    accounts = client.get('/accounts?as_of=2026-08-02&ccy=USD').get_data(as_text=True)
+    assert "2,200.00" in accounts.split('id="institution-totals-heading"')[1]
+    body = client.get('/retirement/funding?as_of=2026-08-02&ccy=USD').get_data(as_text=True)
     # Annual spending is converted too, with its FX path disclosed.
     funding = _funding_block(body)
     assert "48,000.00" in funding and "96,000.00" in funding
@@ -828,7 +839,7 @@ def test_funding_applies_accessible_cash_first_then_buckets(
             portfolio, account, value="20000", role="alternatives",
             bucket="projects", name="House project",
         )
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     # The reserve assessment is the only funding card.
     assert "Defensive runway" not in body and "Spending runway" not in body
     funding = _funding_block(body)
@@ -878,7 +889,7 @@ def test_reserve_card_works_without_a_nominal_inflation_assumption(
         _classified_position(
             portfolio, account, value="20000", role="income", bucket="now"
         )
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     funding = _funding_block(body)
     assert "Now — years 1–3" in funding
     assert '24,000.00' in _funding_row(body, 'Now — years 1–3')
@@ -896,7 +907,7 @@ def test_unbucketed_holding_makes_funding_partial(client: FlaskClient, app: Flas
         account = _account(portfolio)
         _confirm(portfolio, account, "6000")
         _classified_position(portfolio, account, value="20000", role=None)
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     funding = _funding_block(body)
     assert "Partial" in funding
     assert "describe known sources only" in funding
@@ -915,7 +926,7 @@ def test_unsourced_cash_is_partial_confirmed_negative_is_deficit(
         _classified_position(
             portfolio, account, value="60000", role="equity", bucket="growth"
         )
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     # Untouched cash is unknown, never a synthetic zero.
     assert "Partial" in _funding_block(body)
 
@@ -923,7 +934,7 @@ def test_unsourced_cash_is_partial_confirmed_negative_is_deficit(
         portfolio = db.session.scalar(select(Portfolio))
         account = db.session.scalar(select(Account))
         _confirm(portfolio, account, "-50")
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     funding = _funding_block(body)
     # A confirmed negative balance is real: it adds to the Now requirement.
     assert "negative by" in funding and "50.00" in funding
@@ -945,11 +956,12 @@ def test_missing_and_stale_spending_fx_are_honest_funding_states(
             portfolio, account, value="100", role="equity", bucket="growth"
         )
         _confirm(portfolio, account, "8000")
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     funding = _funding_block(body)
     assert "Missing" in funding
     assert "Now — years 1–3" not in funding
     assert 'href="/values?base=USD&amp;quote=EUR#fx-heading">Update →</a>' in funding
+    body = client.get("/overview").get_data(as_text=True)
     attention = body.split('class="attention-list"', 1)[1].split("</ul>", 1)[0]
     assert "Annual spending FX" in attention
     assert 'href="/values?base=USD&amp;quote=EUR#fx-heading">Update →</a>' in attention
@@ -961,7 +973,7 @@ def test_missing_and_stale_spending_fx_are_honest_funding_states(
             quote_currency_code="EUR", quote_per_base_amount=Decimal("0.8"),
         ))
         db.session.commit()
-    body = client.get("/overview").get_data(as_text=True)
+    body = client.get("/retirement/funding").get_data(as_text=True)
     funding = _funding_block(body)
     assert "Stale" in funding
     assert "the spending FX rate is older than its freshness setting" in funding

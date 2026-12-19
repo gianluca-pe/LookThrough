@@ -335,11 +335,11 @@ def test_overview_role_allocation_exact_denominator_and_unclassified(
     assert "100.0%" in total
 
 
-def test_overview_bucket_card_excludes_unbucketed_and_discloses_cash(
+def test_retirement_bucket_card_excludes_unbucketed_and_discloses_cash(
     client: FlaskClient, app: Flask
 ) -> None:
     _allocation_fixture(app)
-    body = client.get("/overview?as_of=2026-08-09").get_data(as_text=True)
+    body = client.get("/retirement/funding?as_of=2026-08-09").get_data(as_text=True)
     card = body.split('id="bucket-allocation-heading"', 1)[1].split("</section>", 1)[0]
     now = card.split("<td>Now (0–3 years)</td>", 1)[1].split("</tr>", 1)[0]
     assert "500.00" in now and "100.0%" in now

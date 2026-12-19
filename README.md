@@ -37,6 +37,18 @@ Banca d'Italia public FX reference rates, review them and save them locally. No
 portfolio details are sent with that request. Ordinary use works offline; manual FX
 entry remains available.
 
+## Weekly portfolio review
+
+Open **Overview** to check the included value. Expand **Attention** for
+individual fixes, then review **Asset allocation** and **Value by currency**.
+Currency groups use the valuation currency of each source. A global fund
+can hold investments exposed to several different currencies.
+
+Use **Retirement → Funding & buckets** for ten-year reserves and FIRE
+buckets. **Accounts → Value by institution** shows each institution's share
+of known included value. Links at the bottom of Overview carry the selected
+date and reporting currency into both views.
+
 ## LookThrough for Mac · Beta 1
 
 This local Apple silicon build packages the web interface and Python runtime.

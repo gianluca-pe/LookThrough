@@ -5,7 +5,8 @@
 {% block scripts %}<script src="{{ static_url('js/retirement.js') }}" defer></script>{% if chart %}<script src="{{ static_url('js/vendor/chart.umd.min.js') }}" defer></script><script src="{{ static_url('js/charts.js') }}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="retirement-workspace">
-<nav class="analysis-links" aria-label="Retirement"><strong>Planner</strong>
+<nav class="analysis-links" aria-label="Retirement"><strong aria-current="page">Planner</strong>
+<a id="funding-link" href="{{ url_for('overview.funding', as_of=form.base_date.data.isoformat() if form.base_date.data else none, ccy=request.args.get('ccy')) }}">Funding &amp; buckets</a>
 {% if result and result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}<a data-reviewed-action href="{{ url_for('monte_carlo.index',review=review_token) }}">Monte Carlo analysis</a>{% endif %}
 <a href="{{ url_for('monte_carlo.library') }}">Saved analyses</a></nav>
 <p class="lede">Under your assumptions, from where you stand today — see the lifestyle your portfolio can support. Revisit as life and balances change.</p>

@@ -311,7 +311,7 @@ def test_unconfirmed_adoption_preserves_plan_and_focuses_confirmation(app, clien
         return
     html = response.get_data(as_text=True)
     assert response.status_code == 200
-    assert "Confirm that Retirement and Overview should use this plan before adopting it." in html
+    assert "Confirm that the planner and reserve assessment should use this plan before adopting it." in html
     assert 'href="#confirm_adoption"' in html
     assert 'value="123"' in html
     focused = re.findall(r'<[^>]+\bautofocus\b[^>]*>', html)

@@ -70,7 +70,7 @@ NAV_ITEMS = [
         "active_endpoints": {"overview.show"},
     },
     {"label": "Retirement", "endpoint": "retirement.index", "active_endpoints": {
-        "retirement.index", "retirement.budget", "retirement.details", "retirement.scenarios", "retirement.scenario", "retirement.income", "monte_carlo.index", "monte_carlo.details",
+        "overview.funding", "retirement.index", "retirement.budget", "retirement.details", "retirement.scenarios", "retirement.scenario", "retirement.income", "monte_carlo.index", "monte_carlo.details",
         "monte_carlo.library", "monte_carlo.saved", "monte_carlo.edit", "monte_carlo.save", "monte_carlo.delete", "planning.retirement", "planning.targets", "planning.funding_assumptions"}},
     {
         "label": "Holdings",
