@@ -83,6 +83,10 @@ cover the previous day with changes, a weekly point and the state before
 a later app build first opens the file. Separate import and schema upgrade
 recovery files remain available and count toward the displayed local total.
 
+The title-bar arrows navigate backward and forward. Opening Settings verifies
+the additional copy again. Use **File → Show Additional Backup in Finder**
+to check cloud upload status or locate a recovery ZIP.
+
 For protection if the Mac fails, choose **File → Choose Additional Backup
 Folder…** on a separate drive. This optional location gets one current ZIP
 per opened database. Files contain private data in unencrypted form.

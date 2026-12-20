@@ -142,6 +142,15 @@ def exercise(delegate, evidence):
                 js("document.querySelector('#funding-link').click()")
                 wait("document.querySelector('#funding-heading') && document.querySelector('#bucket-allocation-heading')")
                 capture(f"funding-{i}")
+                if not i:
+                    back, forward = delegate.arrows
+                    assert native(lambda: back.isEnabled() and not forward.isEnabled())
+                    native(lambda: back.performClick_(None))
+                    wait("document.querySelector('#funding-link') && document.querySelector('.headline')")
+                    assert native(lambda: forward.isEnabled())
+                    native(lambda: forward.performClick_(None))
+                    wait("document.querySelector('#funding-heading')")
+                    record("navigation_arrows")
                 js("document.querySelector('#planner-link').click()")
                 wait("document.querySelector('#project')")
                 js("document.querySelector('#funding-link').click()")
@@ -393,6 +402,20 @@ def exercise(delegate, evidence):
             manager.configure(extra)
             mirror = manager.destination()
             assert fingerprint(mirror / "Imported.sqlite3.zip") == original_zip
+            target = mirror / "Imported.sqlite3.zip"
+            target.rename(extra / "moved.zip")
+            navigate(current + "/settings", "#mirror-verified")
+            assert fingerprint(target) == original_zip
+            target.write_bytes(b"incomplete")
+            assert manager.status(imported)["verified"] and fingerprint(target) == original_zip
+            extra.rename(evidence / "Offline")
+            navigate(current + "/settings", "#automatic-backups [role=alert]")
+            assert imported in manager.errors
+            (evidence / "Offline").rename(extra)
+            navigate(current + "/settings", "#mirror-verified")
+            js("document.querySelector('#automatic-backups').scrollIntoView()")
+            capture("verified-copy")
+            record("unchanged_database_recovery")
             for day in range(2, 14):
                 manager.clock = lambda: datetime(2026, 9, day)
                 if day == 12:

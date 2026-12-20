@@ -86,6 +86,14 @@ def snapshot(source, folder, now):
         os.replace(staged, latest)
 
 
+def display_folder(mirror):
+    folder = mirror.parent
+    cloud = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs"
+    if folder.is_relative_to(cloud):
+        return " → ".join(("iCloud Drive", *folder.relative_to(cloud).parts))
+    return str(folder)
+
+
 class Backups:
     def __init__(self, root, build, clock=datetime.now):
         self.root = root
@@ -125,7 +133,7 @@ class Backups:
             raise OSError("Linked preference")
         return Path(self.preference.read_text()) if self.preference.exists() else None
 
-    def check(self, path):
+    def check(self, path, *, verify=False):
         with self.lock:
             self.opened.add(path)
             problem = "Automatic backup failed. Check disk space and permissions, then reopen Settings."
@@ -137,12 +145,16 @@ class Backups:
                 version = stamp()
                 folder = self.folder(path)
                 latest = folder / "latest.zip"
-                if self.seen.get(path) == version and latest.is_file():
+                unchanged = self.seen.get(path) == version and latest.is_file()
+                if unchanged and not verify:
                     return
                 marker = folder / "build"
                 prior = marker.read_text() if marker.is_file() else None
                 # Capture before the first write under a different app build.
-                snapshot(path, folder, self.clock())
+                if unchanged:
+                    metadata(latest, True)
+                else:
+                    snapshot(path, folder, self.clock())
                 if prior != self.build:
                     if prior is not None:
                         publish(latest, folder / "before.zip")
@@ -167,7 +179,7 @@ class Backups:
 
     def status(self, path):
         with self.lock:
-            self.check(path)
+            self.check(path, verify=True)
             rows = []
             problem = self.errors.get(path)
             try:
@@ -183,6 +195,9 @@ class Backups:
                     if parent.is_dir() and not parent.is_symlink():
                         total += sum(p.stat().st_size for p in parent.rglob("*")
                                      if not p.is_symlink() and p.is_file() and p.suffix in (".zip", ".sqlite3"))
-                return dict(rows=rows, total=total, error=problem, destination=self.destination())
+                mirror = self.destination()
+                return dict(rows=rows, total=total, error=problem, destination=mirror,
+                            location=display_folder(mirror) if mirror else None,
+                            verified=self.clock().strftime("%d %b %Y, %H:%M") if mirror and not problem else None)
             except Exception:
                 return dict(rows=rows, error=problem or "Could not read backup details. Check the data folder.")

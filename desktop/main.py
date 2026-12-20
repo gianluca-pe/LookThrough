@@ -34,6 +34,7 @@ def menu(app):
         ("File", [("Choose Database", "choose:", "o"),
                   ("Import Database…", "importDatabase:", "i"),
                   ("Choose Additional Backup Folder…", "backupLocation:", ""),
+                  ("Show Additional Backup in Finder", "showBackup:", ""),
                   ("Disable Additional Backups", "stopAdditional:", ""),
                   ("Show Data Folder", "showFolder:", ""), ("Print…", "printPage:", "p"),
                   ("Close", "performClose:", "w")]),
@@ -83,6 +84,27 @@ class Desktop(NSObject):
         view.setUIDelegate_(self)
         view.setAllowsBackForwardNavigationGestures_(True)
         window.setContentView_(view)
+        if not self.windows:
+            accessory = Mac.NSTitlebarAccessoryViewController.alloc().init()
+            strip = Mac.NSView.alloc().initWithFrame_(Mac.NSMakeRect(0, 0, 68, 24))
+            self.arrows = []
+            for index, label in enumerate(("Back", "Forward")):
+                button = Mac.NSButton.alloc().initWithFrame_(Mac.NSMakeRect(index * 32, 0, 30, 24))
+                button.setTitle_("")
+                button.setBordered_(False)
+                symbol = "chevron.left" if index == 0 else "chevron.right"
+                button.setImage_(Mac.NSImage.imageWithSystemSymbolName_accessibilityDescription_(symbol, label))
+                button.setToolTip_(label)
+                button.setAccessibilityLabel_(label)
+                button.setTarget_(self)
+                button.setAction_("navigateHistory:")
+                button.setTag_(index)
+                button.bind_toObject_withKeyPath_options_("enabled", view, "canGo" + label, None)
+                strip.addSubview_(button)
+                self.arrows.append(button)
+            accessory.setView_(strip)
+            accessory.setLayoutAttribute_(Mac.NSLayoutAttributeLeft)
+            window.addTitlebarAccessoryViewController_(accessory)
         window.center()
         if not self.windows and "--verify" not in sys.argv:
             window.setFrameAutosaveName_("LookThroughMain")
@@ -90,6 +112,12 @@ class Desktop(NSObject):
         window.makeKeyAndOrderFront_(None)
         window.makeFirstResponder_(view)
         return view
+
+    def navigateHistory_(self, sender):
+        if sender.tag() == 0:
+            self.main.goBack()
+        else:
+            self.main.goForward()
 
     def choose_(self, sender):
         self.main.window().makeKeyAndOrderFront_(None)
@@ -121,6 +149,19 @@ class Desktop(NSObject):
             alert("Additional copies disabled", "Local backups continue. Existing extra copies are unchanged.")
         except OSError:
             alert("Could not disable additional copies", "Check data folder permissions.")
+
+    def showBackup_(self, sender):
+        try:
+            folder = self.backups.destination()
+            if not folder:
+                alert("Additional backups are off", "Use File → Choose Additional Backup Folder… to enable them.")
+                return
+            if folder.is_dir() and not folder.is_symlink():
+                if Mac.NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(folder))):
+                    return
+        except OSError:
+            pass
+        alert("Folder unavailable", "Reconnect the drive or check the folder, then reopen Settings & backup.")
 
     def showFolder_(self, sender):
         Mac.NSWorkspace.sharedWorkspace().openURL_(NSURL.fileURLWithPath_(str(self.folder)))
@@ -213,6 +254,10 @@ class Desktop(NSObject):
         return url is not None and str(url.absoluteString()).startswith(self.origin + "/")
 
     def webView_decidePolicyForNavigationAction_decisionHandler_(self, view, action, decide):
+        if action.navigationType() == WK.WKNavigationTypeFormResubmitted:
+            decide(WK.WKNavigationActionPolicyCancel)
+            alert("This page requires a new submission", "Open the form again to review and submit it.")
+            return
         decide(WK.WKNavigationActionPolicyAllow if self.local(action.request().URL())
                else WK.WKNavigationActionPolicyCancel)
 

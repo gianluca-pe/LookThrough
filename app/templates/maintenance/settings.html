@@ -40,7 +40,15 @@
   <p><strong>{{ automatic.rows|sum(attribute=2)|filesizeformat }} for this database</strong>
   {% if automatic.total is defined %} · {{ automatic.total|filesizeformat }} across all local backups, including separate import and upgrade copies{% endif %}</p>
   {% endif %}
-  <p>Additional location · <span class="database-filename">{{ automatic.destination or 'Off' }}</span></p>
+  <p>Additional location · <span class="database-filename">{{ automatic.location or ('Unknown' if automatic.error else 'Off') }}</span></p>
+  {% if automatic.verified %}
+  <p id="mirror-verified"><strong>Additional copy verified · {{ automatic.verified }}</strong><br>
+    The ZIP matches the latest local backup. Cloud upload status is checked in Finder.</p>
+  {% endif %}
+  {% if automatic.destination %}
+  <p class="hint">Choose File → Show Additional Backup in Finder to open the backup folder.</p>
+  <details><summary>Full folder path</summary><p class="database-filename">{{ automatic.destination }}</p></details>
+  {% endif %}
   <p class="hint">Use File → Choose Additional Backup Folder… to keep one extra copy per opened database. Choose a separate drive for protection against loss of this Mac.</p>
   <details><summary>Recover a backup</summary>
     <p>Choose File → Show Data Folder. Open automatic-backups, then the folder named for your database. Choose File → Import Database… and select a ZIP. Give the recovered copy a new name and verify it before switching.</p>

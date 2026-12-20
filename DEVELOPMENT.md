@@ -264,3 +264,7 @@ a truncated archive. Bump CFBundleVersion for each new build to trigger
 the pre-update snapshot. Snapshot creation uses SQLite online backup,
 validation and SHA-256 verification before atomic replacement. Allow
 temporary space for an uncompressed database and staged archives.
+
+In Mac acceptance, navigation_arrows covers Back and Forward in the main
+window. unchanged_database_recovery exercises a removed and damaged extra
+ZIP and an unavailable folder without edits. Inspect verified-copy.png.

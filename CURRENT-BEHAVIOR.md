@@ -416,3 +416,13 @@ subfolder for the latest copy of each database opened in this session
 and on future opens. A failed copy warns the user and leaves committed
 edits intact. Recovery verifies the ZIP contents and follows the existing
 SQLite import process, including its independent recovery copy.
+
+### Mac navigation and backup checks (build 6)
+
+Title-bar arrows follow the main window's WebKit history. WebKit requests
+to resubmit form data are cancelled. Opening Settings rechecks the latest
+local archive and compares the extra ZIP even when no edits have occurred.
+A missing or different additional ZIP is replaced from the verified local
+copy. Reconnect a missing folder and reopen Settings to retry. The displayed
+verification time covers the file in the selected folder. Cloud upload
+completion remains a separate Finder status.
