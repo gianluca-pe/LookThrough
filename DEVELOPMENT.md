@@ -268,3 +268,12 @@ temporary space for an uncompressed database and staged archives.
 In Mac acceptance, navigation_arrows covers Back and Forward in the main
 window. unchanged_database_recovery exercises a removed and damaged extra
 ZIP and an unavailable folder without edits. Inspect verified-copy.png.
+
+The packaged simulation check moves USD 20,000 from global shares to bonds,
+adds USD 25,000 of fresh money, and separately invests existing cash into a
+hypothetical asset. Inspect switch.png and fresh-cash.png. Chart data must
+agree with the allocation table. The second portfolio tests missing prices.
+The browser comparison also tests validation and a fresh contribution with
+JavaScript disabled at 390 px (rebalance-no-js.png). Run
+`.venv/bin/python -m pytest -q tests/test_rebalance_ui.py` for the HTTP
+scenarios, including mixed roles, deposit maturity, changed dates and limits.

@@ -105,6 +105,7 @@
 <section class="card" aria-labelledby="role-allocation-heading">
   <div class="card-head">
     <h2 id="role-allocation-heading">Asset allocation</h2>
+    <a class="btn" id="rebalance-link" href="{{ url_for('overview.rebalance', as_of=summary.as_of_date.isoformat(), ccy=summary.reporting_currency) }}">Simulate rebalancing</a>
     <a href="{{ url_for('planning.targets') }}">Edit target ranges</a>
   </div>
   {% if summary.role_classified_denominator_amount %}

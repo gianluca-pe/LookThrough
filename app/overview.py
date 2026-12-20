@@ -187,3 +187,37 @@ def review() -> str:
         summary=summary,
         portfolio_name=portfolio.name,
     )
+
+
+@overview_blueprint.route("/overview/rebalance", methods=["GET", "POST"])
+def rebalance():
+    from app.services.rebalance import choices, simulate
+
+    portfolio = _current_portfolio()
+    if portfolio is None:
+        return redirect(url_for("setup.show"))
+    view = reporting_view(portfolio, _as_of_date(portfolio))
+    summary = view["summary"]
+    options = choices(summary)
+    blocked = None
+    if view["reporting_currency_error"]:
+        blocked = view["reporting_currency_error"]
+    elif summary["total_missing_count"] or summary["included_reporting_amount"] is None:
+        blocked = "Complete missing values and FX rates before simulating."
+    elif not summary["allocation_target_calculation_complete"]:
+        blocked = "Classify the remaining investments before simulating."
+    elif summary["included_reporting_amount"] <= 0:
+        blocked = "A positive portfolio value is required."
+    fields = request.form if request.method == "POST" else {"source": request.args.get("source", "new")}
+    result, errors, status = None, {}, 200
+    if request.method == "POST":
+        if fields.get("basis") != options["basis"]:
+            blocked = "The portfolio or view has changed. Return to Overview and start a new simulation."
+            status = 409
+        elif not blocked:
+            result, errors = simulate(portfolio, summary, options, fields)
+        if status == 200 and (blocked or errors):
+            status = 422
+    return render_template("overview/rebalance.html", portfolio_name=portfolio.name,
+                           summary=summary, options=options, fields=fields, errors=errors,
+                           blocked=blocked, result=result, labels=ECONOMIC_ROLE_LABELS), status

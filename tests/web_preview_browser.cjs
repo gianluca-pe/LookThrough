@@ -44,6 +44,22 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
    assert.deepEqual(allocation.labels,expected.labels);
    assert.ok(await evaluate("Chart.getChart(document.querySelector('canvas')).options.animation===false"));
    await screenshot(evidence+'/chrome-overview-'+i+'.png');
+   if (!i) {
+     await call('Emulation.setScriptExecutionDisabled',{value:true});
+     await call('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:false});
+     await evaluate("document.querySelector('#rebalance-link').click()");
+     await waitFor("!!document.querySelector('#source')");
+     await evaluate("document.querySelector('#to1').value='p3';document.querySelector('#amount1').value='100.001';document.querySelector('#preview-moves').click()");
+     await waitFor("document.activeElement.id==='amount1' && !!document.querySelector('#amount1-error')");
+     await evaluate("document.querySelector('#amount1').value='100';document.querySelector('#preview-moves').click()");
+     await waitFor("document.querySelector('#after-total')?.innerText.includes('2,030,100.00')");
+     assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"));
+     await screenshot(evidence+'/rebalance-no-js.png');
+     await call('Emulation.setDeviceMetricsOverride',{width:1400,height:1050,deviceScaleFactor:1,mobile:false});
+     await call('Emulation.setScriptExecutionDisabled',{value:false});
+     await evaluate("document.querySelector('#return-overview').click()");
+     await waitFor("!!document.querySelector('.headline')");
+   }
    await evaluate("document.querySelector('.sidebar a[href$=\"/holdings\"]').click()");
    await waitFor("!!document.querySelector('#investments-heading')");
    assert.equal(normalize(await evaluate("document.querySelector('table').innerText")),normalize(read('holdings-'+i+'.txt')));

@@ -67,7 +67,7 @@ NAV_ITEMS = [
     {
         "label": "Overview",
         "endpoint": "overview.show",
-        "active_endpoints": {"overview.show"},
+        "active_endpoints": {"overview.show", "overview.rebalance"},
     },
     {"label": "Retirement", "endpoint": "retirement.index", "active_endpoints": {
         "overview.funding", "retirement.index", "retirement.budget", "retirement.details", "retirement.scenarios", "retirement.scenario", "retirement.income", "monte_carlo.index", "monte_carlo.details",

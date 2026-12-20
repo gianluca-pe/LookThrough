@@ -49,6 +49,19 @@ buckets. **Accounts → Value by institution** shows each institution's share
 of known included value. Links at the bottom of Overview carry the selected
 date and reporting currency into both views.
 
+### Try an allocation change
+
+Choose **Overview → Asset allocation → Simulate rebalancing**. For example,
+select an investment as the source, enter 15,000 for another investment and
+5,000 for an existing cash balance. Preview shows the effect of moving 20,000.
+Choose **Fresh money** to model a contribution instead. For a locked deposit,
+use the maturity link to review the portfolio at that date. Amounts represent
+your included share in the selected reporting currency.
+
+The preview compares allocation, target gaps, currency, institutions,
+buckets and ten-year reserves. It does not record transactions or model
+fees, taxes or trade execution. Reset clears the scenario.
+
 ## LookThrough for Mac · Beta 1
 
 This local Apple silicon build packages the web interface and Python runtime.

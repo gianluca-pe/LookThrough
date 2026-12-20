@@ -426,3 +426,31 @@ A missing or different additional ZIP is replaced from the verified local
 copy. Reconnect a missing folder and reopen Settings to retry. The displayed
 verification time covers the file in the selected folder. Cloud upload
 completion remains a separate Finder status.
+
+### Rebalancing preview
+
+Overview → Asset allocation → Simulate rebalancing opens a read-only
+what-if form for the displayed portfolio date and reporting currency.
+It accepts one source and up to three distinct destinations. The source
+is either fresh money or an existing holding or cash balance. The total
+of destination amounts is the contribution or amount moved. Keeping
+proceeds in cash requires a separate cash destination. Transfers use
+included reporting values, capped at the source's accessible amount.
+Each destination applies its account's current access fraction to the
+increment. Existing investments keep their recorded role weights and bucket.
+One hypothetical investment may take a single role and bucket and borrow
+an existing account, institution and valuation currency.
+
+A locked deposit links to a preview at maturity. This changes the as-of
+date for the entire portfolio, uses available dated values and never adds
+projected interest. Missing terms keep a deposit locked. A deposit cannot
+be a purchase destination. Missing values, unclassified amounts or
+nonpositive totals prevent a comparison. Stale values remain flagged.
+A changed portfolio basis requires a fresh form. No quantity, trade,
+settlement, price, FX rate or fee is inferred. The result models exposure
+changes, without testing order execution or account transfer permissions.
+
+The after view uses the same allocation, target, institution, currency and
+reserve calculations as the live pages. Incomplete funding data withholds
+the reserve comparison. Simulations expire with the page and do not change
+the ledger, saved snapshots, retirement assumptions or Monte Carlo inputs.

@@ -132,6 +132,40 @@ def exercise(delegate, evidence):
                 (evidence / f"allocation-{i}.json").write_text(allocation)
                 sleep(1.1)
                 capture(f"overview-{i}")
+                js("document.querySelector('#rebalance-link').click()")
+                if i:
+                    wait("document.querySelector('#rebalance-blocked')")
+                else:
+                    wait("document.querySelector('#source')")
+                    js("""document.querySelector('#source').value='p1';
+                        document.querySelector('#to1').value='p3';
+                        document.querySelector('#amount1').value='20000';
+                        document.querySelector('#preview-moves').click()""")
+                    wait("document.querySelector('#after-equity')")
+                    assert '1,345,000.00' in js("document.querySelector('#after-equity').innerText")
+                    wait("window.Chart && Chart.getChart(document.querySelector('#simulation-result canvas'))")
+                    assert js("""[...document.querySelectorAll('#allocation-preview tbody tr')].every((r,i)=>
+                        ['before','after'].every((series,j)=>Number(r.dataset[series])===
+                        Number(Chart.getChart(document.querySelector('#simulation-result canvas')).data.datasets[j].data[i])))""")
+                    js("document.querySelector('#simulation-result').scrollIntoView()")
+                    capture("switch")
+                    js("""document.querySelector('#source').value='new';
+                        document.querySelector('#amount1').value='25000';
+                        document.querySelector('#preview-moves').click()""")
+                    wait("document.querySelector('#after-total')?.innerText.includes('2,055,000.00')")
+                    capture("fresh-cash")
+                    js("""document.querySelector('#source').value='c1-USD';
+                        document.querySelector('#to1').value='custom';
+                        document.querySelector('#role').value='alternatives';
+                        document.querySelector('#bucket').value='growth';
+                        document.querySelector('#location').value='p3';
+                        document.querySelector('#preview-moves').click()""")
+                    wait("document.querySelector('#after-alternatives')?.innerText.includes('25,000.00')")
+                    assert '2,030,000.00' in js("document.querySelector('#after-total').innerText")
+                    record("simulation")
+                js("document.querySelector('#return-overview').click()")
+                wait("document.querySelector('.headline')")
+                assert str(js("document.querySelector('.headline').innerText")) == str(total)
                 assert js("""[...document.querySelectorAll('main [id$="-heading"]')].map(e=>e.id)
                     .filter(id=>['total-heading','attention-heading','role-allocation-heading','currency-totals-heading','funding-heading','bucket-allocation-heading','institution-totals-heading'].includes(id)).join(',')""") == "total-heading,attention-heading,role-allocation-heading,currency-totals-heading"
                 assert js("!document.querySelector('#attention-heading').open")
@@ -184,6 +218,12 @@ def exercise(delegate, evidence):
             assert js("document.documentElement.scrollWidth <= innerWidth")
             capture("narrow")
             record("narrow")
+            js("document.querySelector('#rebalance-link').click()")
+            wait("document.querySelector('#source')")
+            assert js("document.documentElement.scrollWidth <= innerWidth")
+            js("document.querySelector('#preview-moves').click()")
+            wait("document.querySelector('.error-summary') && document.activeElement.id === 'to1'")
+            capture("simulation-narrow")
             navigate(first + "/activity/new?type=buy", "input#instrument_id")
             js("document.querySelector('#instrument_id').focus()")
             for char, code in zip("govb", [5, 31, 9, 11]):

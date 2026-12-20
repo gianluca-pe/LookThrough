@@ -1387,3 +1387,15 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
 .attention-card summary > * { margin-inline-end: var(--space-2); }
 .attention-card details[open] { padding-bottom: var(--space-3); }
 .attention-clear { color: var(--color-accent); }
+
+.sim-line { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:var(--space-3); }
+.sim-form .field { min-width:0; }
+.sim-form select, .sim-form input { width:100%; max-width:100%; }
+#simulation-result .meta { display:block; }
+#simulation-result { scroll-margin-top: 6rem; }
+@media (max-width: 650px) { .sim-line { grid-template-columns:minmax(0, 1fr); } }
+form.stack.sim-form { max-width: 58rem; }
+.sim-receipt { font-size: var(--text-sm); padding-left: var(--space-4); }
+.sim-chart.chart-box { height: 15rem; max-width: 100%; }
+.sim-form #sim-message:empty { display: none; }
+.sim-form select[aria-invalid="true"] { border-color:var(--color-danger); }

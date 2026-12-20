@@ -97,6 +97,24 @@
       }
     });
 
+    var preview = document.querySelector("[data-chart='simulation']");
+    if (preview) {
+      var rows = Array.from(document.querySelectorAll('#allocation-preview tbody tr'));
+      preview.hidden = false;
+      new Chart(preview.querySelector('canvas'), {
+        type: 'bar',
+        data: {
+          labels: rows.map(function (row) { return row.cells[0].textContent; }),
+          datasets: [
+            {label: 'Before %', data: rows.map(function (r) { return Number(r.dataset.before); }), backgroundColor: '#8593a1'},
+            {label: 'After %', data: rows.map(function (r) { return Number(r.dataset.after); }), backgroundColor: accentColor}
+          ]
+        },
+        options: {indexAxis: 'y', animation: false, maintainAspectRatio: false,
+          scales: {x: {beginAtZero: true, suggestedMax: 100}}}
+      });
+    }
+
     document.querySelectorAll("[data-chart='allocation'], [data-chart='bucket-reserves']").forEach(function (el) {
       var reserves = el.dataset.chart === 'bucket-reserves';
       var reservePercentages = reserves && el.dataset.unit === 'percent';
