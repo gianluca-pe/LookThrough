@@ -31,18 +31,22 @@ def checksum(payload, paths):
     return sha256((payload + '\n' + paths).encode()).hexdigest()
 
 
-def snapshot(portfolio_id, form, context):
+def prepare_snapshot(portfolio_id, context):
+    """Build a transient archive without reserving a slot or writing to the database."""
     result = dict(context['result'])
     paths = '\n'.join(result.pop('histories'))
     payload = encode_payload(dict(context, result=result, version=FORMAT))
+    return MonteCarloSnapshot(portfolio_id=portfolio_id, as_of_date=context['experiment']['basis']['as_of_date'],
+                              payload_json=payload, paths_text=paths, checksum=checksum(payload, paths))
+
+
+def check_capacity(item):
+    """Run under the writer reservation after flushing any replaced row."""
     # Reserve room for other source tables and JSON encoding in a logical backup.
     size = func.length(MonteCarloSnapshot.paths_text) + func.length(MonteCarloSnapshot.payload_json)
     used = db.session.scalar(select(func.sum(size))) or 0
-    if used + len(paths) + len(payload) > 192 * 1024 * 1024:
+    if used + len(item.paths_text) + len(item.payload_json) > 192 * 1024 * 1024:
         raise ValueError('The saved analysis library is full. Back up your data and remove older analyses before saving.')
-    return MonteCarloSnapshot(portfolio_id=portfolio_id, slot=form.slot.data, name=form.name.data, notes=form.notes.data,
-                              as_of_date=context['experiment']['basis']['as_of_date'],
-                              payload_json=payload, paths_text=paths, checksum=checksum(payload, paths))
 
 
 def read_analysis(payload, as_of):

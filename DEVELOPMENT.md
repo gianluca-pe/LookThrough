@@ -106,6 +106,12 @@ recovery timing, access restrictions, cash flows, zero targets and signed report
 
 The same browser check exercises the analysis sections and saves two results in
 a fresh demo, including comparison without JavaScript. Start with empty slots.
+For a save after cache eviction, run
+`.venv/bin/python -m pytest -v tests/test_monte_carlo_archive.py -k cold_save`.
+The test commits from another SQLite connection during a real comparison.
+An unrelated write must succeed alongside the save. Changed cash evidence or
+a replaced slot must return HTTP 409 and preserve the current slot.
+
 For full-size storage verification run:
 
 ```sh

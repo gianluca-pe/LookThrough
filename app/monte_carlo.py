@@ -2,6 +2,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from collections import OrderedDict
 from threading import Lock
+from typing import NamedTuple
 import json
 
 from flask import Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template, request, stream_with_context, url_for
@@ -10,11 +11,12 @@ from werkzeug.datastructures import MultiDict
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import defer
 
 from app.extensions import db
 from app.models import MonteCarloSnapshot
 from app.services.ledger_writes import ledger_write
-from app.services.monte_carlo_archive import path_data, read_analysis, snapshot, sources
+from app.services.monte_carlo_archive import check_capacity, path_data, prepare_snapshot, read_analysis, sources
 from app.retirement_forms import AnalysisForm, DeleteAnalysisForm, SaveAnalysisForm
 from app.retirement import _basis_digest, _read_affordability_review, _review_flexible, _review_is_saved
 from app.retirement_forms import MonteCarloForm, MonteCarloAllocationForm, RetirementAffordabilityForm
@@ -50,7 +52,17 @@ def allocation_check():
     return response
 
 
-def _load_review(token, portfolio):
+class _ReviewedSources(NamedTuple):
+    review: dict
+    form: RetirementAffordabilityForm
+    basis: dict
+    summary: dict
+    evidence: dict
+    digest: str
+
+
+def _review_sources(token, portfolio):
+    # The save-time recheck needs only the signed basis and source evidence.
     review = _read_affordability_review(token, portfolio)
     form = RetirementAffordabilityForm(MultiDict(review['fields']), meta={'csrf': False})
     if not form.validate():
@@ -65,6 +77,14 @@ def _load_review(token, portfolio):
         for row in plan_incomes(basis['plan']['id'])
     ]
     digest = _basis_digest({'basis': basis, 'sources': evidence})
+    return _ReviewedSources(review, form, basis, summary, evidence, digest)
+
+
+def _load_review(token, portfolio):
+    inputs = _review_sources(token, portfolio)
+    if inputs is None:
+        return None
+    review, form, basis, summary, evidence, digest = inputs
     solved = solve_affordability(basis)
     flexible = _review_flexible(review, basis, solved)
     if flexible is None:
@@ -236,7 +256,17 @@ def _workspace(report=False, saving=False):
                        income_assumptions=income_assumptions, summary=sources(summary),
                        reviewed_flexible=reviewed_flexible, allowance=allowance)
         if saving:
-            return _save_page(context, portfolio, run_token, saving=True)
+            # Freeze this exact run before acquiring the writer. A cache miss
+            # can take minutes, and serializing histories can also be costly.
+            item = prepare_snapshot(portfolio.id, context)
+            with ledger_write(ValueError, 'slot'):
+                current = _current_portfolio()
+                if current is None or current.id != item.portfolio_id:
+                    abort(409, 'The portfolio changed. Review the projection again.')
+                fresh = _review_sources(review_token, current)
+                if fresh is None or fresh.digest != digest:
+                    return render_template('retirement/changed.html', portfolio_name=current.name), 409
+                return _save_page(context, current, run_token, prepared=item)
         setup = dict(form=form, review_is_saved=review_is_saved,
                      allocation_feedback=_allocation_feedback(MultiDict(initial)))
         return _results(context, portfolio, run_token=run_token, review_token=review_token, setup=setup)
@@ -307,13 +337,16 @@ def _results(context, portfolio, *, item=None, run_token=None, review_token=None
                            chart=_chart(result) if view == 'overview' else None), 422 if error else 200
 
 
-def _slots(portfolio):
-    return {row.slot: row for row in db.session.scalars(
-        select(MonteCarloSnapshot).filter_by(portfolio_id=portfolio.id))}
+def _slots(portfolio, *, include_payload=True):
+    query = select(MonteCarloSnapshot).filter_by(portfolio_id=portfolio.id)
+    if not include_payload:
+        query = query.options(defer(MonteCarloSnapshot.payload_json))
+    return {row.slot: row for row in db.session.scalars(query)}
 
 
-def _save_page(context, portfolio, token, *, saving=False):
-    slots = _slots(portfolio)
+def _save_page(context, portfolio, token, *, prepared=None):
+    saving = prepared is not None
+    slots = _slots(portfolio, include_payload=False)
     free = next((i for i in range(1, 11) if i not in slots), None)
     slot = request.args.get('slot', free or 1, type=int)
     form = SaveAnalysisForm()
@@ -340,11 +373,14 @@ def _save_page(context, portfolio, token, *, saving=False):
             if current:
                 db.session.delete(current)
                 db.session.flush()
-            item = snapshot(portfolio.id, form, context)
-            db.session.add(item)
+            check_capacity(prepared)
+            prepared.slot = slot
+            prepared.name = form.name.data
+            prepared.notes = form.notes.data
+            db.session.add(prepared)
             db.session.commit()
             flash(f'Analysis saved in slot {slot}.', 'success')
-            return redirect(url_for('monte_carlo.saved', key=item.id))
+            return redirect(url_for('monte_carlo.saved', key=prepared.id))
     return render_template('retirement/analysis_library.html', form=form, slots=slots, slot=slot,
                            current=current, run_token=token, context=context,
                            portfolio_name=portfolio.name), 422 if saving else 200
@@ -378,9 +414,7 @@ def library():
 @monte_carlo_blueprint.post('/saved')
 def save():
     try:
-        # Revalidate the signed review and selected slot under one write reservation.
-        with ledger_write(ValueError, 'slot'):
-            return _workspace(saving=True)
+        return _workspace(saving=True)
     except (SQLAlchemyError, ValueError) as exc:
         db.session.rollback()
         abort(409, str(exc.args[-1]) if isinstance(exc, ValueError) else

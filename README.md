@@ -206,6 +206,10 @@ places. Excess precision is rejected, calculated settlements round half up, and
 intermediate financial calculations retain Decimal precision. Legacy upgrades keep
 recovery copies and before/after conversion records.
 
+Saving a Monte Carlo analysis can require a fresh calculation. You can keep
+editing in another window while it runs. If the reviewed inputs change,
+review the projection again before saving.
+
 Deterministic planning currently uses spending buckets. Monte Carlo uses proportional
 withdrawals and annual rebalancing, but still starts from the classified retirement
 sources. Bucket-free planning is a future idea, not an existing mode. Monte Carlo

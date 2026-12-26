@@ -146,3 +146,48 @@ def test_ten_slots_explicit_replacement_and_stale_tab(app, client):
     assert save(1, **replace).status_code == 409
     with app.app_context():
         assert len(json.loads(export_backup())['tables']['monte_carlo_snapshots']) == 10
+
+
+@pytest.mark.parametrize("change", ["unrelated", "cash", "slot"])
+def test_cold_save_allows_another_writer_and_rechecks_sources_and_slot(
+        app, client, database_path, monkeypatch, change):
+    """A competing commit must neither block nor let stale results replace a slot."""
+    from contextlib import closing
+    import sqlite3
+    from app import monte_carlo
+
+    with app.app_context():
+        seed('300')
+    _, token = run(client)
+    first = client.post(LIBRARY, data=dict(run=token, slot=1, name='Original'))
+    previous = first.location.split('/')[-1]
+    app.extensions.pop('monte_carlo_summaries')
+    simulate = monte_carlo.comparison_steps
+    writes = []
+
+    def interleave(*args, **kwargs):
+        steps = iter(simulate(*args, **kwargs))
+        update = next(steps)
+        # Independent real connection, with a short timeout to expose a held reservation.
+        with closing(sqlite3.connect(database_path, timeout=0.1)) as other, other:
+            other.execute('BEGIN IMMEDIATE')
+            if change == 'cash':
+                other.execute('UPDATE cash_balance_checkpoints SET confirmed_balance_amount = confirmed_balance_amount + 1000')
+            elif change == 'slot':
+                other.execute("UPDATE monte_carlo_snapshots SET id = ?, name = 'Newer' WHERE slot = 1", ('a' * 32,))
+            else:
+                other.execute('CREATE TABLE unrelated (id INTEGER PRIMARY KEY)')
+        writes.append(change)
+        yield update
+        yield from steps
+
+    monkeypatch.setattr(monte_carlo, 'comparison_steps', interleave)
+    response = client.post(LIBRARY, data=dict(run=token, slot=1, previous=previous,
+                                              replace='yes', name='Replacement'))
+    assert writes == [change]
+    assert response.status_code == (302 if change == 'unrelated' else 409)
+    with app.app_context():
+        row, = json.loads(export_backup())['tables']['monte_carlo_snapshots']
+        assert row['name'] == {'unrelated': 'Replacement', 'cash': 'Original', 'slot': 'Newer'}[change]
+        if change == 'cash':
+            assert row['id'] == previous

@@ -317,6 +317,13 @@ Only names and notes are editable. Clearing a slot requires confirmation. Replac
 and deletion remove the previous snapshot from the active library. Keep backups
 for recovery. No analysis changes the adopted plan, holdings or transaction history.
 
+Saving prepares the comparison and encodes its histories before reserving
+the database for writing. A missing cached result can still take time to
+recalculate. The app then rechecks the signed projection, source evidence,
+slot and available space under the same write reservation. A change to the
+reviewed inputs or a conflicting replacement leaves the existing slot intact.
+The model, seed, path count and archive format are unchanged.
+
 Each snapshot stores the dated source evidence, access rules, income, reviewed
 and tested spending, alternative allocation, model assumptions, versions, seed,
 summaries and exact compressed annual histories for each simulated path.
