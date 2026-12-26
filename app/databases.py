@@ -103,12 +103,12 @@ class DatasetDispatcher:
                     })
                     backups = application.config.get("MAC_BACKUPS")
                     if backups:
-                        backups.check(file_path)
+                        backups.opening_check(file_path)
 
                         @application.after_request
                         def backup_changes(response):
                             if request.method == "POST":
-                                backups.check(file_path)
+                                backups.schedule(file_path)
                             return response
 
                     @application.context_processor

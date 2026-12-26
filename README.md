@@ -96,6 +96,13 @@ cover the previous day with changes, a weekly point and the state before
 a later app build first opens the file. Separate import and schema upgrade
 recovery files remain available and count toward the displayed local total.
 
+After an edit the app saves the database first and updates the ZIP in the
+background. Settings shows “Checking backups…” while you continue working.
+With JavaScript disabled, use **Check backups**. Wait for verification before
+unplugging a drive. Quit normally and let the app finish pending copies.
+Force Quit can interrupt them. Opening a database can still take a moment
+while the app protects the pre-update copy.
+
 The title-bar arrows navigate backward and forward. Opening Settings verifies
 the additional copy again. Use **File → Show Additional Backup in Finder**
 to check cloud upload status or locate a recovery ZIP.

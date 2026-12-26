@@ -469,3 +469,19 @@ A damaged historical ZIP is set aside when detected. A later rotation or
 build change may refill the slot. The app never labels a current snapshot
 as a recovered historical version. Damaged files stay outside the four
 active slots, count toward local backup storage and are never auto-deleted.
+
+### Background Mac backups (build 8)
+
+One worker processes local snapshots, additional copies, folder changes and
+Settings checks in order. The opening check still completes before the first
+edit is allowed. Each POST queues a fresh check of the database and WAL.
+Edits already covered by an earlier job can share a snapshot. An edit made
+during compression queues another check. A saved edit can therefore be newer
+than Latest until the queue catches up.
+
+Settings loads the backup panel separately. With JavaScript disabled, Check
+backups loads the verified status on the server. Changing the additional
+folder shows progress in the title bar. A normal quit stops the local server,
+waits for active requests and queued work, then releases the data folder lock.
+A slow drive can delay quit. Offline or failed copies can be retried in
+Settings. Quit does not wait for a cloud provider to upload files.

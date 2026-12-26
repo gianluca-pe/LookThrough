@@ -285,3 +285,12 @@ Latest's checksum before a real price update. Check
 `repair_after_failed_preservation`, `local_backup_repair`, `rotation`
 and `zip_recovery` in checks.json, plus backup-repair.png. The recovered
 archive is imported under a new name and its database digest checked.
+
+Mac build 8 acceptance pauses a real snapshot during folder selection and
+checks that the native window and Settings respond. See background-check.png
+and the background_configuration and plain_backup_check entries in checks.json.
+A second pause holds an existing snapshot while another dated price is
+committed. Command-Q starts with that edit outstanding. After process exit,
+tests/web_preview_e2e.py verifies the ZIP and compares its SHA-256 with an
+independent SQLite backup of the disposable database. The digest in
+quit-check.json must differ from pending_at_quit in checks.json.

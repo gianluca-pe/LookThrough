@@ -6,9 +6,10 @@ import sqlite3
 import sys
 import tempfile
 import traceback
+from threading import Thread
 
 import AppKit as Mac
-from Foundation import NSMutableURLRequest, NSObject, NSURL, NSURLRequest
+from Foundation import NSOperationQueue, NSMutableURLRequest, NSObject, NSURL, NSURLRequest
 import objc
 import WebKit as WK
 
@@ -57,6 +58,8 @@ class Desktop(NSObject):
 
     @objc.python_method
     def start(self, origin, token):
+        self.quitting = False
+        self.configuring = False
         self.origin = origin
         self.windows = []
         self.configuration = WK.WKWebViewConfiguration.new()
@@ -123,7 +126,14 @@ class Desktop(NSObject):
         self.main.window().makeKeyAndOrderFront_(None)
         self.main.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(self.origin + "/")))
 
+    def validateMenuItem_(self, item):
+        if item.action() in ("backupLocation:", "stopAdditional:", "showBackup:"):
+            return not self.configuring and not self.quitting
+        return not self.quitting
+
     def backupLocation_(self, sender):
+        if self.configuring or self.quitting:
+            return
         panel = Mac.NSOpenPanel.openPanel()
         panel.setCanChooseFiles_(False)
         panel.setCanChooseDirectories_(True)
@@ -133,22 +143,45 @@ class Desktop(NSObject):
                           "These files contain financial data and are not encrypted. "
                           "A synced folder may upload them. Choose a private location.")
         if panel.runModal() == Mac.NSModalResponseOK:
-            try:
-                self.backups.configure(Path(panel.URL().path()))
-            except (OSError, ValueError):
-                alert("Could not set backup location", "Choose a writable folder outside the data folder.")
-                return
-            if self.backups.errors:
-                alert("Some copies are pending", "Reopen Settings & backup to check each database.")
-            else:
-                alert("Additional backups enabled", "Open Settings & backup to see the folder.")
+            self.configure_backup(Path(panel.URL().path()))
 
     def stopAdditional_(self, sender):
-        try:
-            self.backups.configure(None)
-            alert("Additional copies disabled", "Local backups continue. Existing extra copies are unchanged.")
-        except OSError:
-            alert("Could not disable additional copies", "Check data folder permissions.")
+        self.configure_backup(None)
+
+    @objc.python_method
+    def notify_backup(self, title, message):
+        alert(title, message)
+
+    @objc.python_method
+    def configure_backup(self, destination):
+        if self.quitting or self.configuring:
+            return
+        self.configuring = True
+        self.main.window().setSubtitle_("Updating backups…")
+
+        def finished(result):
+            self.configuring = False
+            if self.quitting:
+                return
+            self.main.window().setSubtitle_("")
+            try:
+                success = result.result()
+            except Exception:
+                if destination is None:
+                    self.notify_backup("Could not disable additional copies", "Check data folder permissions.")
+                else:
+                    self.notify_backup("Could not set backup location", "Choose a writable folder outside the data folder.")
+                return
+            if not success:
+                self.notify_backup("Some copies are pending", "Reopen Settings & backup to check each database.")
+            elif destination is None:
+                self.notify_backup("Additional copies disabled", "Local backups continue. Existing extra copies are unchanged.")
+            else:
+                self.notify_backup("Additional backups enabled", "Open Settings & backup to see the folder.")
+
+        future = self.backups.change_location(destination)
+        future.add_done_callback(lambda result: NSOperationQueue.mainQueue().addOperationWithBlock_(
+            lambda: finished(result)))
 
     def showBackup_(self, sender):
         try:
@@ -245,8 +278,28 @@ class Desktop(NSObject):
         if window.contentView() == self.main:
             Mac.NSApp.terminate_(None)
 
-    def applicationWillTerminate_(self, notification):
-        self.resources.close()
+    def applicationShouldTerminate_(self, sender):
+        if not self.quitting:
+            self.quitting = True
+            for window in self.windows:
+                window.setSubtitle_("Finishing backups…")
+                window.setIgnoresMouseEvents_(True)
+
+            def finish():
+                # Stop requests, drain snapshots, then release the single-writer lock.
+                try:
+                    self.resources.close()
+                finally:
+                    # AppKit runs its modal loop until we reply. Normal queue
+                    # callbacks can stay suspended for that entire interval.
+                    self.performSelectorOnMainThread_withObject_waitUntilDone_modes_(
+                        "finishQuit:", None, False, [Mac.NSModalPanelRunLoopMode, Mac.NSRunLoopCommonModes])
+
+            Thread(target=finish, name="Finish backups").start()
+        return Mac.NSTerminateLater
+
+    def finishQuit_(self, sender):
+        Mac.NSApp.replyToApplicationShouldTerminate_(True)
 
     @objc.python_method
     def local(self, url):
@@ -340,6 +393,7 @@ def main():
                 from Foundation import NSBundle
                 build = NSBundle.mainBundle().objectForInfoDictionaryKey_("CFBundleVersion")
                 delegate.backups = Backups(folder, str(build or "source"))
+                resources.callback(delegate.backups.close)
                 origin, token = resources.enter_context(serve(folder, delegate.backups))
                 delegate.start(origin, token)
             except Exception as error:

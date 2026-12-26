@@ -1,4 +1,5 @@
 """Bounded, verified Mac backups. Never rotate the chooser's recovery files."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime
 from hashlib import file_digest
@@ -141,10 +142,29 @@ class Backups:
         self.build = build
         self.clock = clock
         self.lock = RLock()
+        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="Backup")
         self.seen = {}
         self.errors = {}
         self.preference = root / ".backup-destination"
         self.opened = set()
+
+    def close(self):
+        self.worker.shutdown(wait=True)
+
+    def flush(self):
+        self.worker.submit(lambda: None).result()
+
+    def opening_check(self, path):
+        # Finish Before app update before any request can edit this database.
+        self.schedule(path).result()
+
+    def schedule(self, path):
+        # Read the stamp when this task starts. A POST during compression gets
+        # another turn, while already captured stamps skip redundant work.
+        return self.worker.submit(self.check, path)
+
+    def change_location(self, destination):
+        return self.worker.submit(self.configure, destination)
 
     def folder(self, path):
         parent = directory(self.root / "automatic-backups")
@@ -168,6 +188,7 @@ class Backups:
             self.seen.clear()
             for path in list(self.opened):
                 self.check(path)
+            return not self.errors
 
     def destination(self):
         if self.preference.is_symlink():
@@ -225,6 +246,9 @@ class Backups:
                 self.errors[path] = problem
 
     def status(self, path):
+        return self.worker.submit(self._status, path).result()
+
+    def _status(self, path):
         with self.lock:
             self.check(path, verify=True)
             rows = []

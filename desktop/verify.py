@@ -77,7 +77,7 @@ def exercise(delegate, evidence):
             js(f"location.href={json.dumps(path)}")
             wait(f"document.querySelector({json.dumps(selector)})")
 
-        def key(char, code, flags=0):
+        def key(char, code, flags=0, *, asynchronous=False):
             def send():
                 window = view.window()
                 event = Mac.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(
@@ -87,7 +87,10 @@ def exercise(delegate, evidence):
                     assert Mac.NSApp.mainMenu().performKeyEquivalent_(event)
                 else:
                     Mac.NSApp.sendEvent_(event)
-            native(send)
+            if asynchronous:
+                NSOperationQueue.mainQueue().addOperationWithBlock_(send)
+            else:
+                native(send)
 
         try:
             wait("document.querySelector('.database-card')")
@@ -428,21 +431,61 @@ def exercise(delegate, evidence):
             js("document.querySelector('[aria-label*=Imported]').click()")
             wait("document.querySelector('.headline')")
             current = js("location.pathname.split('/').slice(0,3).join('/')")
-            navigate(current + "/settings", "#automatic-backups")
+            navigate(current + "/settings", "#automatic-backups dt")
             slots = manager.folder(imported)
             latest = slots / "latest.zip"
             assert latest.stat().st_size < imported.stat().st_size
             manager.build = "test-update"
             manager.seen.clear()
-            manager.check(imported)
+            manager.opening_check(imported)
             original_zip = fingerprint(latest)
             assert fingerprint(slots / "before.zip") == original_zip
             extra = evidence / "Drive"
             extra.mkdir()
-            manager.configure(extra)
+            # Hold a real folder change while checking AppKit and Settings responsiveness.
+            import desktop.backups as backup_module
+            snapshot = backup_module.snapshot
+            entered, release = Event(), Event()
+
+            def slow_snapshot(*args):
+                entered.set()
+                if not release.wait(20):
+                    raise TimeoutError("Backup gate timed out")
+                return snapshot(*args)
+
+            backup_module.snapshot = slow_snapshot
+            notice = Event()
+            messages = []
+            delegate.notify_backup = lambda title, text: (messages.append(title), notice.set())
+            try:
+                native(lambda: delegate.configure_backup(extra))
+                assert entered.wait(5)
+                assert native(lambda: delegate.configuring)
+                native(lambda: view.window().setContentSize_((440, 700)))
+                navigate(current + "/settings", "#backup-pending")
+                wait("innerWidth <= 450")
+                assert js("document.documentElement.scrollWidth <= innerWidth")
+                js("document.querySelector('#automatic-backups').scrollIntoView()")
+                assert js("document.querySelector('#backup-pending').innerText.includes('Checking')")
+                capture("background-check")
+                js("document.querySelector('#backup_file').focus()")
+                assert js("document.activeElement.id === 'backup_file'")
+                assert not notice.is_set()
+            finally:
+                release.set()
+                backup_module.snapshot = snapshot
+            assert notice.wait(10) and messages == ["Additional backups enabled"]
+            wait("document.querySelector('#mirror-verified')")
+            assert js("document.activeElement.id === 'backup_file'")
+            assert js("document.documentElement.scrollWidth <= innerWidth")
+            js("document.querySelector('#automatic-backups').scrollIntoView({block:'center'})")
+            capture("verified-narrow")
+            native(lambda: view.window().setContentSize_((1020, 740)))
+            record("background_configuration")
             mirror = manager.destination()
             assert fingerprint(mirror / "Imported.sqlite3.zip") == original_zip
             target = mirror / "Imported.sqlite3.zip"
+            navigate(current + "/overview", ".headline")
             target.rename(extra / "moved.zip")
             navigate(current + "/settings", "#mirror-verified")
             assert fingerprint(target) == original_zip
@@ -486,6 +529,7 @@ def exercise(delegate, evidence):
                 if day == 12:
                     extra.rename(evidence / "Unplugged")
                 post_price(day)
+                manager.flush()
                 assert len(list(slots.glob("*.zip"))) <= 4
                 if day == 12:
                     assert imported in manager.errors
@@ -507,6 +551,7 @@ def exercise(delegate, evidence):
             old_digest = metadata(target, True)["digest"]
             manager.clock = lambda: datetime(2026, 9, 14)
             post_price(14)
+            manager.flush()
             assert imported not in manager.errors
             assert metadata(latest, True)["digest"] != old_digest
             assert fingerprint(target) == fingerprint(latest)
@@ -519,9 +564,9 @@ def exercise(delegate, evidence):
             js("document.querySelector('#automatic-backups').scrollIntoView()")
             capture("backup-repair")
             record("local_backup_repair")
-            manager.configure(None)
-            js("location.reload()")
-            wait("document.querySelectorAll('#automatic-backups dt').length === 4")
+            manager.change_location(None).result(timeout=10)
+            navigate(current + "/settings", "#automatic-backups dt")
+            wait("!document.querySelector('#mirror-verified') && document.querySelectorAll('#automatic-backups dt').length === 4")
             js("document.querySelector('#automatic-backups').scrollIntoView()")
             capture("backups")
             record("rotation", times)
@@ -546,9 +591,47 @@ def exercise(delegate, evidence):
             wait("document.querySelector('select#instrument_id')")
             assert js("!document.querySelector('#instrument_id').hidden && !document.querySelector('#instrument_id-list')")
             record("plain_select")
-            record("passed")
-            key("q", 12, Mac.NSEventModifierFlagCommand)
-            sleep(2)
+            navigate(current + "/settings", "#check-backups")
+            js("document.querySelector('#check-backups').focus()")
+            key("\r", 36)
+            wait("document.querySelector('#automatic-backups dt')")
+            record("plain_backup_check")
+
+            native(lambda: view.window().close())
+            view = delegate.main
+            navigate(current + "/settings?check_backups=1", "#automatic-backups dt")
+            manager.flush()
+            # Freeze the first backup after it captures the first edit. A second
+            # committed edit must reach Latest even if Command-Q arrives now.
+            entered.clear()
+            release.clear()
+
+            def hold_after_snapshot(*args):
+                snapshot(*args)
+                entered.set()
+                if not release.wait(20):
+                    raise TimeoutError("Quit gate timed out")
+
+            backup_module.snapshot = hold_after_snapshot
+            try:
+                manager.clock = lambda: datetime(2026, 9, 15)
+                post_price(15)
+                assert entered.wait(5)
+                captured = metadata(latest, True)["digest"]
+                post_price(16)
+                assert metadata(latest, True)["digest"] == captured
+                record("pending_at_quit", captured)
+                # AppKit may enter a nested modal loop inside the key event.
+                key("q", 12, Mac.NSEventModifierFlagCommand, asynchronous=True)
+                for _ in range(100):
+                    if delegate.quitting:
+                        break
+                    sleep(.05)
+                assert delegate.quitting
+                record("passed")
+            finally:
+                release.set()
+            sleep(12)
             raise AssertionError("Command-Q did not terminate")
 
         except Exception:

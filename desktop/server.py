@@ -76,4 +76,6 @@ def serve(folder, backups):
         server.pull_trigger()
         thread.join()
         wasyncore.close_all(map=sockets)
-        server.task_dispatcher.shutdown()
+        # A handler may still commit and enqueue its final backup after the
+        # default five-second timeout. Keep the worker alive until handlers exit.
+        server.task_dispatcher.shutdown(timeout=float("inf"))

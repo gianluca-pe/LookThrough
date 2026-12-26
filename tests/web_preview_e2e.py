@@ -138,6 +138,19 @@ def run():
         print("Native evidence", evidence, flush=True)
         checks = json.loads((evidence / "checks.json").read_text())
         assert checks.get("passed") and "failed" not in checks, log.read_text()
+        # Inspect only disposable files after Launch Services confirms exit.
+        from desktop.backups import metadata
+        import sqlite3
+        data = evidence / "Preview data"
+        latest = data / "automatic-backups/Imported.sqlite3/latest.zip"
+        final = metadata(latest, True)["digest"]
+        with closing(sqlite3.connect(data / "Imported.sqlite3")) as source:
+            with closing(sqlite3.connect(out / "after-quit.sqlite3")) as copy:
+                source.backup(copy)
+        assert final != checks["pending_at_quit"]
+        assert final == sha256((out / "after-quit.sqlite3").read_bytes()).hexdigest()
+        (out / "quit-check.json").write_text(json.dumps({"verified_latest": final}))
+        print("Queued edit verified after Command-Q")
         assert not health(int(checks["origin"].rsplit(":", 1)[-1]))
         assert health(5001)
         # Verify the native print job produced text through the last section.
