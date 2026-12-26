@@ -1,19 +1,22 @@
 """Coherent FX sources, no-network failure recovery, and database persistence."""
+from contextlib import closing
 import io
 import json
 import re
+import sqlite3
 from datetime import date
 from decimal import Decimal
 from html import unescape
 from urllib.error import HTTPError, URLError
 
 import pytest
-from sqlalchemy import select, func, text
+from sqlalchemy import event, select, func, text
 
 from app.extensions import db
 from app.models import FxRate, FxReferenceSet, Portfolio
 from app.services import fx_reference as fx
 from app.services.fx import resolve_fx
+from app.services.ledger_writes import BUSY_MESSAGE
 from app.services.backup import export_backup, validate_backup, restore_backup, BackupValidationError
 from test_maintenance_ui import _portfolio
 
@@ -326,3 +329,81 @@ def test_reference_conversion_flows_through_summary_spending_and_relationship(ap
         result=evaluate_relationship_rule(portfolio,rule,TODAY)
         assert result.eligible_value_amount==Decimal('800')
         assert result.status=='current'
+
+
+@pytest.mark.parametrize("source", ["manual", "download"])
+def test_busy_fx_save_preserves_review_and_retries_once(app, client, configured, database_path, monkeypatch, source):
+    """Lock contention must not lose the signed review, append a row or require another fetch."""
+    with app.app_context():
+        original = seed_set().id
+        before = json.loads(export_backup())["tables"]
+        engine = db.engine
+
+    if source == "manual":
+        review = client.post("/settings/fx/manual", data={
+            "effective_date": DAY.isoformat(), "state": original, "rate_USD": "1.21",
+            "source_note": "Checked against statement"})
+    else:
+        monkeypatch.setattr("app.fx_settings.download_reference_rates",
+                            lambda today: fx.ReferenceData(DAY, {"EUR": "1", "USD": "1.21"}))
+        review = client.post("/settings/fx/download")
+    pending = token(review)
+    data = {"token": pending, "replace": "y"}
+
+    def no_wait(connection, cursor, statement, parameters, context, executemany):
+        if statement == "BEGIN IMMEDIATE":
+            cursor.execute("PRAGMA busy_timeout = 0")
+
+    event.listen(engine, "before_cursor_execute", no_wait)
+    try:
+        with closing(sqlite3.connect(database_path)) as writer:
+            writer.execute("BEGIN IMMEDIATE")
+            blocked = client.post("/settings/fx/save", data=data)
+            assert blocked.status_code == 400
+            assert BUSY_MESSAGE in blocked.get_data(as_text=True)
+            assert token(blocked) == pending and b"1.21" in blocked.data
+            writer.rollback()
+    finally:
+        event.remove(engine, "before_cursor_execute", no_wait)
+
+    with app.app_context():
+        assert json.loads(export_backup())["tables"] == before
+    assert client.post("/settings/fx/save", data=data).status_code == 302
+    with app.app_context():
+        assert db.session.scalar(select(func.count(FxReferenceSet.id))) == 2
+        assert fx.set_rates(db.session.get(FxReferenceSet, original))["USD"] == "1.2"
+        assert fx.set_rates(fx.latest_set())["USD"] == "1.21"
+
+
+def test_fx_save_rechecks_required_currency_after_reserving_writer(app, client, configured, database_path):
+    """Changing spending currency between review validation and reservation must block incomplete sets."""
+    review = client.post("/settings/fx/manual", data={
+        "effective_date": DAY.isoformat(), "state": "0", "rate_USD": "1.21",
+        "source_note": "Source"})
+    with app.app_context():
+        engine = db.engine
+
+    def change_currency(connection, cursor, statement, parameters, context, executemany):
+        if statement == "BEGIN IMMEDIATE":
+            with closing(sqlite3.connect(database_path)) as writer, writer:
+                writer.execute("UPDATE portfolios SET annual_spending_currency_code = 'GBP' WHERE id = ?", (configured,))
+
+    event.listen(engine, "before_cursor_execute", change_currency)
+    try:
+        response = client.post("/settings/fx/save", data={"token": token(review)})
+    finally:
+        event.remove(engine, "before_cursor_execute", change_currency)
+    assert response.status_code == 400 and b"Required currencies missing: GBP" in response.data
+    with app.app_context():
+        assert fx.state_id() == 0
+        assert db.session.get(Portfolio, configured).annual_spending_currency_code == "GBP"
+
+
+def test_fx_save_in_existing_transaction_does_not_begin_twice(app, client, configured):
+    review = client.post("/settings/fx/manual", data={
+        "effective_date": DAY.isoformat(), "state": "0", "rate_USD": "1.21",
+        "source_note": "Source"})
+    with app.app_context():
+        db.session.execute(text("BEGIN"))
+        assert client.post("/settings/fx/save", data={"token": token(review)}).status_code == 302
+        assert fx.set_rates(fx.latest_set())["USD"] == "1.21"

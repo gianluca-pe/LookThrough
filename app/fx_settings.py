@@ -99,7 +99,8 @@ def download():
 
 @fx_settings_blueprint.post("/settings/fx/save")
 def save():
-    if _current_portfolio() is None:
+    portfolio = _current_portfolio()
+    if portfolio is None:
         return redirect(url_for("maintenance.settings"))
     form = ReviewForm()
     try:
@@ -114,15 +115,13 @@ def save():
     except (BadSignature, KeyError, TypeError, ValueError) as exc:
         flash(str(exc) if isinstance(exc, FxReferenceError) else "This FX review expired or is invalid. Start again from Settings.", "error")
         return redirect(url_for("maintenance.settings", _anchor="fx-settings"))
-    missing = missing_required(data.rates, _current_portfolio(), _today())
     error = None
-    if missing:
-        error = "Required rates are missing: " + ", ".join(missing) + ". Use manual entry to provide a complete dated set."
-    elif form.validate_on_submit():
+    if form.validate_on_submit():
         try:
             changed = save_set(data, source=payload["source"], note=payload["note"],
                                expected_state=payload["state"], replace=form.replace.data,
-                               acknowledge=form.acknowledge.data, expected_digest=payload["digest"])
+                               acknowledge=form.acknowledge.data, expected_digest=payload["digest"],
+                               portfolio=portfolio, as_of=_today())
         except FxReferenceError as exc:
             error = str(exc)
         else:

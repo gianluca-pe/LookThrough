@@ -35,7 +35,9 @@ See [release notes](RELEASE-NOTES.md) for verification and limitations.
 Portfolio values and classifications are manual. Settings can explicitly download
 Banca d'Italia public FX reference rates, review them and save them locally. No
 portfolio details are sent with that request. Ordinary use works offline; manual FX
-entry remains available.
+entry remains available. If another save is in progress, wait for it to
+finish, check the proposed FX rates and retry on the review page. If the
+saved rates changed, start a fresh review from Settings.
 
 ## Weekly portfolio review
 

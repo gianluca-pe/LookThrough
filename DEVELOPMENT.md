@@ -300,3 +300,12 @@ committed. Command-Q starts with that edit outstanding. After process exit,
 tests/web_preview_e2e.py verifies the ZIP and compares its SHA-256 with an
 independent SQLite backup of the disposable database. The digest in
 quit-check.json must differ from pending_at_quit in checks.json.
+
+For FX write contention run
+`.venv/bin/python -m pytest -v tests/test_fx_reference.py -k fx_save`.
+A second SQLite writer blocks manual and synthetic downloaded reviews. Verify
+that the review survives, retry adds exactly one edition, and no prior edition
+changes. The other cases change the spending currency immediately before the
+reservation and exercise a save inside an existing transaction. For keyboard
+and narrow screens run `.venv/bin/python tests/fx_demo.py` and then
+`node tests/fx_browser.cjs`. The demo uses local synthetic rates.

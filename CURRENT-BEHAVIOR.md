@@ -70,6 +70,13 @@ are not polled. Manual entry/correction and offline use remain supported. Large
 manual changes require acknowledgement. Public indicative FX is not a trade quote.
 Provider format/address changes can require application maintenance.
 
+Manual and downloaded FX reviews use the same SQLite write reservation as
+ledger edits. The download finishes before any save begins. While holding
+the reservation, the app rechecks the saved editions and the portfolio’s
+required currencies. A busy database leaves the review available to retry
+without another download. If another edit changed the rates, start a new
+review. If a required currency is missing, complete the set before saving.
+
 ## Allocation and buckets
 
 Economic roles are Equity, Income, Liquidity and Alternatives. Dated instrument

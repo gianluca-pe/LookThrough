@@ -12,10 +12,11 @@ from hashlib import sha256
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-from sqlalchemy import select, func, text
+from sqlalchemy import select, func
 
 from app.extensions import db
-from app.models import FxReferenceSet, Account, Institution, RelationshipRule
+from app.models import FxReferenceSet, Account, Institution, Portfolio, RelationshipRule
+from app.services.ledger_writes import ledger_write
 
 SOURCE_URL = "https://tassidicambio.bancaditalia.it/terzevalute-wf-web/rest/v1.0/latestRates?lang=en"
 MAX_BYTES = 2 * 1024 * 1024
@@ -213,15 +214,22 @@ def changes_for(data: ReferenceData) -> list[dict]:
 
 
 def save_set(data: ReferenceData, *, source: str, note: str, expected_state: int,
-             replace: bool = False, acknowledge: bool = False, expected_digest: str | None = None) -> bool:
+             replace: bool = False, acknowledge: bool = False, expected_digest: str | None = None,
+             portfolio: Portfolio | None = None, as_of: date | None = None) -> bool:
     """Serialize saves, retain prior editions, and never rewrite raw FX history."""
     validate_rates(data.rates)
     if source not in {"banca_italia", "manual"} or not note.strip() or len(note) > 2000:
         raise FxReferenceError("Enter a source or correction reason of at most 2,000 characters.")
-    try:
-        db.session.execute(text("BEGIN IMMEDIATE"))
+    # The FX review shows one form-level error instead of a field-specific error.
+    with ledger_write(lambda _field, message: FxReferenceError(message), "rates"):
         if state_id() != expected_state or (expected_digest is not None and state_digest() != expected_digest):
             raise FxReferenceError("Saved rates changed in another tab. Review the current rates before saving again.")
+        # A portfolio edit can introduce a required currency after preview.
+        if portfolio is not None:
+            missing = missing_required(data.rates, portfolio, as_of or data.effective_date)
+            if missing:
+                raise FxReferenceError("Required rates are missing: " + ", ".join(missing)
+                                       + ". Use manual entry to provide a complete dated set.")
         previous = latest_set(data.effective_date)
         same_day = previous is not None and previous.effective_date == data.effective_date
         retained = set_rates(previous) if same_day else {}
@@ -229,7 +237,7 @@ def save_set(data: ReferenceData, *, source: str, note: str, expected_state: int
             for code, value in data.rates.items():
                 if retained.get(code) != value:
                     rate_text(value, manual=True)
-        if same_day and set_rates(previous) == data.rates:
+        if same_day and retained == data.rates:
             db.session.rollback()
             return False
         if same_day and not replace:
@@ -241,6 +249,3 @@ def save_set(data: ReferenceData, *, source: str, note: str, expected_state: int
                                     source=source, source_note=note.strip()))
         db.session.commit()
         return True
-    except Exception:
-        db.session.rollback()
-        raise
