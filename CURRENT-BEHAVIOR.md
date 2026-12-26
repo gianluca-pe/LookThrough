@@ -28,6 +28,15 @@ FX and cash retain explicit confirmation/audit behavior. Source value changes al
 are not measured investment returns. Frozen snapshots/comparisons are audit records,
 not editable holdings or sources for subsequent portfolio facts.
 
+Setup and Add holding share one opening-position command. It reserves the
+database writer, rechecks the active account and instrument, and prevents
+a second registration of the same instrument in the same account. New
+instrument details, the position and either a posted opening quantity or a
+statement observation commit together. Neither opening moves cash. Existing
+fixed deposits use the statement path for principal. Recording contract
+terms remains a separate step. A failed save leaves the form available for
+review and retry.
+
 When rolling over a fixed deposit, the renewal form starts with the maturing
 deposit’s name and bank reference. Both are editable. The renewed term gets its
 own position and inherits the deposit’s FIRE bucket, including an unset bucket.

@@ -39,6 +39,10 @@ entry remains available. If another save is in progress, wait for it to
 finish, check the proposed FX rates and retry on the review page. If the
 saved rates changed, start a fresh review from Settings.
 
+When adding a holding, LookThrough saves the position and its opening
+quantity or statement value together. If another save is in progress, your
+entries stay on the form. Review them and retry once the other save finishes.
+
 ## Weekly portfolio review
 
 Open **Overview** to check the included value. Expand **Attention** for

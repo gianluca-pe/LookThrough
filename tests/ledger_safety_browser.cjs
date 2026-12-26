@@ -64,8 +64,8 @@ let locker, ws;
       if (visible.tagName === 'INPUT') visible.value = label;
     }
   })()`);
-  const recordWithKeyboard = async () => {
-    await evaluate("document.querySelector('#post_trade').focus()");
+  const recordWithKeyboard = async (id = 'post_trade') => {
+    await evaluate(`document.getElementById('${id}').focus()`);
     await call('Input.dispatchKeyEvent', {type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
     await call('Input.dispatchKeyEvent', {type: 'char', key: 'Enter', text: '\r', windowsVirtualKeyCode: 13});
     await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
@@ -92,14 +92,42 @@ let locker, ws;
   }
   // A separate SQLite process holds the write reservation, while the no-JS form
   // must remain usable and preserve the user's input after the failed save.
+  const lock = async () => {
+    locker = spawn('.venv/bin/python', ['-u', '-c',
+      "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('BEGIN IMMEDIATE'); print('locked',flush=True); sys.stdin.readline(); c.rollback(); c.close()", database]);
+    await new Promise((resolve, reject) => {
+      locker.stdout.once('data', () => resolve());
+      locker.once('error', reject);
+      locker.once('exit', code => { if (code) reject(Error('Locker failed')); });
+    });
+  };
+  const release = async () => {
+    const released = new Promise(resolve => locker.once('exit', resolve));
+    locker.stdin.end('\n'); await released; locker = undefined;
+  };
+  await lock();
+  await call('Page.navigate', {url: 'http://127.0.0.1:5195/positions/new'});
+  await waitFor("!!document.getElementById('save_position')");
+  await evaluate(`(() => {
+    const values = {account_id:'1', instrument_id:'__new__', new_instrument_name:'Synthetic opening',
+      instrument_type:'fund', valuation_currency_code:'EUR', tracking_mode:'transaction_tracked',
+      effective_date:'2026-04-01', opening_quantity:'12.345678'};
+    for (const [name,value] of Object.entries(values)) document.getElementById(name).value = value;
+  })()`);
+  await recordWithKeyboard('save_position');
+  await waitFor("document.body.innerText.includes('Another save is using this database')");
+  await waitFor("document.activeElement.id === 'account_id'");
+  assert.ok(await evaluate(`!!document.querySelector('a[href="#account_id"]')`));
+  assert.equal(await evaluate("document.getElementById('opening_quantity').value"), '12.345678');
+  assert.equal(await evaluate("document.getElementById('new_instrument_name').value"), 'Synthetic opening');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+  const opening = await call('Page.captureScreenshot', {format:'png', captureBeyondViewport:true});
+  fs.writeFileSync('/tmp/lt-opening-busy-nojs.png', Buffer.from(opening.data, 'base64'));
+  await release();
+  await recordWithKeyboard('save_position');
+  await waitFor("document.body.innerText.includes('Synthetic opening added to')");
   await navigate(); await fill('entered', '2026-04-01', '10');
-  locker = spawn('.venv/bin/python', ['-u', '-c',
-    "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('BEGIN IMMEDIATE'); print('locked',flush=True); sys.stdin.readline(); c.rollback(); c.close()", database]);
-  await new Promise((resolve, reject) => {
-    locker.stdout.once('data', () => resolve());
-    locker.once('error', reject);
-    locker.once('exit', code => { if (code) reject(Error('Locker failed')); });
-  });
+  await lock();
   await recordWithKeyboard();
   await waitFor("document.body.innerText.includes('Another save is using this database')");
   await waitFor("document.activeElement.id === 'account_id'");
@@ -107,12 +135,11 @@ let locker, ws;
   assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
   const shot = await call('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true});
   fs.writeFileSync('/tmp/lt-ledger-busy-nojs.png', Buffer.from(shot.data, 'base64'));
-  const released = new Promise(resolve => locker.once('exit', resolve));
-  locker.stdin.end('\n'); await released; locker = undefined;
+  await release();
   await recordWithKeyboard();
   await waitFor("document.body.innerText.includes('Sell recorded')");
   assert.ok(await evaluate("document.body.innerText.includes('10')"));
-  console.log('Ledger browser checks passed: backdated errors, focus, keyboard submit, JS/no-JS, narrow layout, busy recovery and retry.');
+  console.log('Ledger browser checks passed: backdated errors, focus, keyboard submit, JS/no-JS, narrow layout, opening holding and sell busy recovery and retry.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
   if (locker) locker.kill();
   if (ws) ws.close();

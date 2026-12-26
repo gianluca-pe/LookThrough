@@ -15,14 +15,14 @@ from flask import (
     url_for,
 )
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.conventions import normalize_currency_code, parse_iso_date
 from app.extensions import db
 from app.models import (
     ECONOMIC_ROLE_CODES,
     FIRE_BUCKET_CODES,
-    Account, FxRate, Institution, Instrument, PositionRegistration, Posting, Price,
-    Transaction, ValuationObservation,
+    Account, FxRate, Institution, Instrument, PositionRegistration, Price,
 )
 from app.position_forms import (
     NEW_INSTRUMENT_SENTINEL,
@@ -32,6 +32,7 @@ from app.position_forms import (
     RoutineUpdateSectionForm,
     StatementValueForm,
 )
+from app.services.opening_positions import OpeningPositionError, save_opening_position
 from app.services.portfolio_summary import build_portfolio_summary
 from app.services.exports import holdings_csv
 from app.services.fx import (
@@ -63,7 +64,7 @@ def _today() -> date:
     return current_app.config["CURRENT_DATE_PROVIDER"]()
 
 
-def _portfolio_records(portfolio_id: int):
+def _opening_choices(portfolio_id: int):
     accounts = list(
         db.session.scalars(
             select(Account)
@@ -82,6 +83,11 @@ def _portfolio_records(portfolio_id: int):
             .order_by(Instrument.name)
         )
     )
+    return accounts, instruments
+
+
+def _portfolio_records(portfolio_id: int):
+    accounts, instruments = _opening_choices(portfolio_id)
     registrations = list(
         db.session.scalars(
             select(PositionRegistration)
@@ -93,8 +99,7 @@ def _portfolio_records(portfolio_id: int):
     return accounts, instruments, registrations
 
 
-def _opening_form(accounts, instruments) -> OpeningPositionForm:
-    form = OpeningPositionForm()
+def _set_opening_choices(form, accounts, instruments):
     form.account_id.choices = [
         (row.id, f"{row.institution.name} — {row.name}") for row in accounts
     ]
@@ -105,6 +110,11 @@ def _opening_form(accounts, instruments) -> OpeningPositionForm:
         )
         for row in instruments
     ]
+
+
+def _opening_form(accounts, instruments) -> OpeningPositionForm:
+    form = OpeningPositionForm()
+    _set_opening_choices(form, accounts, instruments)
     if not form.is_submitted():
         form.effective_date.data = _today()
     return form
@@ -125,78 +135,27 @@ def _position_vm(registrations):
 
 
 def _save_opening_position(
-    *,
-    portfolio_id: int,
-    form: OpeningPositionForm,
-    accounts: list[Account],
-    instruments: list[Instrument],
-    registrations: list[PositionRegistration],
+    portfolio_id: int, form: OpeningPositionForm, instruments: list[Instrument],
 ) -> PositionRegistration | None:
-    """Persist one opening position through the shared setup/routine path."""
-
-    account = next(row for row in accounts if row.id == form.account_id.data)
-    instrument = next(
-        (row for row in instruments if row.id == form.instrument_id.data), None
-    )
-    if instrument is None:
-        instrument = Instrument(
-            portfolio_id=portfolio_id,
-            name=form.new_instrument_name.data,
-            ticker_or_isin=form.ticker_or_isin.data or None,
-            instrument_type=form.instrument_type.data,
-            valuation_currency_code=form.valuation_currency_code.data,
-            is_active=True,
+    # For an existing instrument the new-instrument fields carry no authority.
+    instrument_id = None if form.new_instrument_selected else form.instrument_id.data
+    currency = form.valuation_currency_code.data
+    if instrument_id is not None:
+        currency = next(row.valuation_currency_code for row in instruments if row.id == instrument_id)
+    try:
+        return save_opening_position(
+            portfolio_id=portfolio_id, account_id=form.account_id.data, instrument_id=instrument_id,
+            valuation_currency_code=currency, tracking_mode=form.tracking_mode.data,
+            effective_date=form.effective_date.data, opening_quantity=form.opening_quantity.data,
+            statement_value=form.statement_value.data, new_instrument_name=form.new_instrument_name.data,
+            ticker_or_isin=form.ticker_or_isin.data, instrument_type=form.instrument_type.data,
         )
-        db.session.add(instrument)
-        db.session.flush()
-    duplicate = any(
-        row.account_id == account.id and row.instrument_id == instrument.id
-        for row in registrations
-    )
-    if duplicate:
-        form.instrument_id.errors.append(
-            "This position is already registered for the account."
-        )
-        return None
-
-    registration = PositionRegistration(
-        account_id=account.id,
-        instrument_id=instrument.id,
-        tracking_mode=form.tracking_mode.data,
-        opening_date=form.effective_date.data,
-    )
-    db.session.add(registration)
-    db.session.flush()
-    if registration.tracking_mode == "transaction_tracked":
-        transaction = Transaction(
-            portfolio_id=portfolio_id,
-            transaction_type="opening_balance",
-            effective_date=form.effective_date.data,
-            status="posted",
-        )
-        db.session.add(transaction)
-        db.session.flush()
-        db.session.add(
-            Posting(
-                transaction_id=transaction.id,
-                account_id=account.id,
-                posting_kind="instrument",
-                instrument_id=instrument.id,
-                currency_code=instrument.valuation_currency_code,
-                quantity_delta=form.opening_quantity.data,
-            )
-        )
-    else:
-        db.session.add(
-            ValuationObservation(
-                position_registration_id=registration.id,
-                effective_date=form.effective_date.data,
-                native_value_amount=form.statement_value.data,
-                currency_code=instrument.valuation_currency_code,
-            )
-        )
-    db.session.commit()
-    return registration
+    except OpeningPositionError as error:
+        form[error.field].errors.append(str(error))
+    except SQLAlchemyError as error:
+        current_app.logger.error("Opening position save failed: %s", type(error).__name__)
+        form.account_id.errors.append("Could not save this holding. Check the account and try again.")
+    return None
 
 
 def _routine_opening_form(
@@ -250,18 +209,10 @@ def add_position() -> str:
     portfolio = _current_portfolio()
     if portfolio is None:
         return redirect(url_for("setup.show"))
-    institutions, setup_accounts = _setup_records(portfolio)
-    _, values_started, cash_complete = _setup_progress(portfolio)
-    accounts, instruments, registrations = _portfolio_records(portfolio.id)
+    accounts, instruments = _opening_choices(portfolio.id)
     form = _opening_form(accounts, instruments)
     if form.validate_on_submit():
-        registration = _save_opening_position(
-            portfolio_id=portfolio.id,
-            form=form,
-            accounts=accounts,
-            instruments=instruments,
-            registrations=registrations,
-        )
+        registration = _save_opening_position(portfolio.id, form, instruments)
         if registration is not None:
             flash(
                 f"{registration.instrument.name} added to current positions.",
@@ -270,6 +221,10 @@ def add_position() -> str:
             return redirect(url_for("positions.show_positions"))
 
     db.session.rollback()
+    institutions, setup_accounts = _setup_records(portfolio)
+    _, values_started, cash_complete = _setup_progress(portfolio)
+    accounts, instruments, registrations = _portfolio_records(portfolio.id)
+    _set_opening_choices(form, accounts, instruments)
     setup = build_setup_view_model(
         current_step="positions", portfolio=portfolio, institutions=institutions,
         accounts=setup_accounts, position_count=len(registrations),
@@ -289,7 +244,7 @@ def new() -> str:
     portfolio = _current_portfolio()
     if portfolio is None:
         return redirect(url_for("setup.show"))
-    accounts, instruments, registrations = _portfolio_records(portfolio.id)
+    accounts, instruments = _opening_choices(portfolio.id)
     if not accounts:
         flash("Add an account before adding a holding.", "info")
         return redirect(url_for("accounts.new"))
@@ -298,13 +253,7 @@ def new() -> str:
         kind = None
     form = _routine_opening_form(accounts, instruments, kind=kind)
     if form.validate_on_submit():
-        registration = _save_opening_position(
-            portfolio_id=portfolio.id,
-            form=form,
-            accounts=accounts,
-            instruments=instruments,
-            registrations=registrations,
-        )
+        registration = _save_opening_position(portfolio.id, form, instruments)
         if registration is not None:
             if kind == "fixed_deposit":
                 flash(
@@ -324,6 +273,8 @@ def new() -> str:
             return redirect(
                 url_for("accounts.detail", account_id=registration.account_id)
             )
+
+        _set_opening_choices(form, *_opening_choices(portfolio.id))
 
     db.session.rollback()
     account_arg = request.args.get("account")

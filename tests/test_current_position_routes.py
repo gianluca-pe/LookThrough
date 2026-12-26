@@ -1,11 +1,13 @@
 """Atomic route tests for opening positions and manual values."""
 
 import re
+from datetime import date
 from decimal import Decimal
 
+import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select, text
 
 from app.extensions import db
 from app.models import (
@@ -248,3 +250,86 @@ def test_later_statement_value_adds_observation_without_activity(
     with app.app_context():
         assert db.session.scalar(select(func.count(ValuationObservation.id))) == 2
         assert db.session.scalar(select(func.count(Transaction.id))) == 0
+
+
+def _opening(account_id, **changes):
+    data = dict(account_id=account_id, instrument_id="__new__", new_instrument_name="Synthetic fund",
+                instrument_type="fund", valuation_currency_code="EUR", effective_date="2026-08-01",
+                tracking_mode="transaction_tracked", opening_quantity="12.345678")
+    return {**data, **changes}
+
+
+@pytest.mark.parametrize("route,table", [
+    ("/setup/positions", "postings"),
+    ("/positions/new", "valuation_observations"),
+    ("/positions/new?kind=fixed_deposit", "valuation_observations"),
+])
+def test_opening_failure_on_last_insert_rolls_back_and_allows_retry(app, client, route, table):
+    with app.app_context():
+        data = _opening(_setup_account().id)
+        if table == "valuation_observations":
+            data.update(tracking_mode="statement_valued", statement_value="123.45", opening_quantity="")
+        db.session.execute(text(f"CREATE TRIGGER reject_opening BEFORE INSERT ON {table} "
+                                "BEGIN SELECT RAISE(ABORT, 'synthetic final insert failure'); END"))
+        db.session.commit()
+    failed = client.post(route, data=data)
+    assert failed.status_code == 200
+    assert b"Could not save this holding" in failed.data and b'href="#account_id"' in failed.data
+    assert b"Synthetic fund" in failed.data
+    with app.app_context():
+        for model in (Instrument, PositionRegistration, Transaction, Posting, ValuationObservation):
+            assert db.session.scalar(select(func.count(model.id))) == 0
+        db.session.execute(text("DROP TRIGGER reject_opening"))
+        db.session.commit()
+    assert client.post(route, data=data).status_code == 302
+    with app.app_context():
+        assert db.session.scalar(select(func.count(PositionRegistration.id))) == 1
+        if table == "postings":
+            assert db.session.scalar(select(Posting.quantity_delta)) == Decimal("12.345678")
+        else:
+            assert db.session.scalar(select(ValuationObservation.native_value_amount)) == Decimal("123.45")
+            assert db.session.scalar(select(func.count(Transaction.id))) == 0
+
+
+@pytest.mark.parametrize("change,field", [
+    ("account", "account_id"), ("instrument", "instrument_id"),
+    ("duplicate", "instrument_id"), ("currency", "instrument_id"),
+])
+def test_opening_rechecks_choices_after_another_writer_commits(app, client, change, field):
+    with app.app_context():
+        account = _setup_account()
+        instrument = Instrument(portfolio_id=account.portfolio_id, name="Existing", instrument_type="fund",
+                                valuation_currency_code="EUR", is_active=True)
+        db.session.add(instrument)
+        db.session.commit()
+        data = _opening(account.id, instrument_id=instrument.id, tracking_mode="statement_valued",
+                        statement_value="123.45", opening_quantity="")
+        engine = db.engine
+
+    def intervening_edit(connection, cursor, statement, parameters, context, executemany):
+        if statement != "BEGIN IMMEDIATE":
+            return
+        with engine.begin() as other:
+            if change == "account":
+                other.execute(Account.__table__.update().values(is_active=False))
+            elif change == "instrument":
+                other.execute(Instrument.__table__.update().values(is_active=False))
+            elif change == "currency":
+                other.execute(Instrument.__table__.update().values(valuation_currency_code="USD"))
+            else:
+                other.execute(PositionRegistration.__table__.insert().values(
+                    account_id=data["account_id"], instrument_id=data["instrument_id"],
+                    tracking_mode="statement_valued", opening_date=date(2026, 7, 1)))
+
+    event.listen(engine, "before_cursor_execute", intervening_edit)
+    try:
+        response = client.post("/setup/positions", data=data)
+    finally:
+        event.remove(engine, "before_cursor_execute", intervening_edit)
+    assert response.status_code == 200
+    assert f'href="#{field}"' in response.get_data(as_text=True)
+    if change == "duplicate":
+        assert b"already registered" in response.data
+    with app.app_context():
+        assert db.session.scalar(select(func.count(PositionRegistration.id))) == int(change == "duplicate")
+        assert db.session.scalar(select(func.count(ValuationObservation.id))) == 0

@@ -309,3 +309,13 @@ changes. The other cases change the spending currency immediately before the
 reservation and exercise a save inside an existing transaction. For keyboard
 and narrow screens run `.venv/bin/python tests/fx_demo.py` and then
 `node tests/fx_browser.cjs`. The demo uses local synthetic rates.
+
+Opening-position checks use disposable portfolios. Run
+`.venv/bin/python -m pytest -v tests/test_current_position_routes.py -k opening`
+to force failures on the final posting or observation, then retry. The suite
+also changes the account, instrument, currency or registration just before
+the write reservation. For browser verification, start
+`.venv/bin/python tests/ledger_safety_demo.py` and run
+`node tests/ledger_safety_browser.cjs <printed-database-path>` in a second
+terminal. Inspect `/tmp/lt-opening-busy-nojs.png` for the narrow keyboard
+flow while another SQLite connection holds the writer.
