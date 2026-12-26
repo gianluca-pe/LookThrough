@@ -30,6 +30,14 @@
 <section class="card stack" id="automatic-backups" aria-labelledby="automatic-heading">
   <h2 id="automatic-heading">Automatic backups</h2>
   {% if automatic.error %}<p class="flash flash-error" role="alert">{{ automatic.error }}</p>{% endif %}
+  {% if automatic.damaged_count %}
+  <div id="backup-recovery" class="notice" role="status">
+    <strong>Damaged backups set aside · {{ automatic.damaged_count }} ({{ automatic.damaged_bytes|filesizeformat }})</strong>
+    <p>{% if not automatic.error %}Latest has been verified. {% endif %}Earlier versions that failed verification cannot be recreated.</p>
+    <p>Use File → Show Data Folder, then open automatic-backups → {{ dataset_filename }} → damaged.
+    These files are excluded from rotation and kept for inspection. Use a verified copy for recovery.</p>
+  </div>
+  {% endif %}
   <p>Up to four compressed copies of {{ dataset_filename }}. Changes on the same day refresh the latest copy.</p>
   {% if automatic.rows %}
   <dl class="details-list">

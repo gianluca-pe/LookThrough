@@ -277,3 +277,11 @@ The browser comparison also tests validation and a fresh contribution with
 JavaScript disabled at 390 px (rebalance-no-js.png). Run
 `.venv/bin/python -m pytest -q tests/test_rebalance_ui.py` for the HTTP
 scenarios, including mixed roles, deposit maturity, changed dates and limits.
+
+The Mac acceptance test deliberately damages disposable archives. It blocks
+the damaged folder, verifies the original bytes and mirror survive, then
+retries through Settings. It corrupts Previous during rotation and changes
+Latest's checksum before a real price update. Check
+`repair_after_failed_preservation`, `local_backup_repair`, `rotation`
+and `zip_recovery` in checks.json, plus backup-repair.png. The recovered
+archive is imported under a new name and its database digest checked.

@@ -1,7 +1,7 @@
 """Bounded, verified Mac backups. Never rotate the chooser's recovery files."""
 from contextlib import closing
 from datetime import datetime
-from hashlib import file_digest, sha256
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,8 @@ import sqlite3
 import tempfile
 from threading import RLock
 from uuid import uuid4
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED, ZIP_STORED
+import zlib
 
 from app.services.local_databases import checked_path, fingerprint, inspect_database
 
@@ -41,16 +42,44 @@ def publish(source, target):
 def metadata(path, verify=False):
     if path.is_symlink():
         raise OSError("Linked archive")
-    with ZipFile(path) as archive:
-        info = json.loads(archive.comment)
-        if verify:
-            with archive.open("Portfolio.sqlite3") as data:
-                if file_digest(data, "sha256").hexdigest() != info["digest"]:
-                    raise OSError("Archive verification failed")
-        return info
+    try:
+        with ZipFile(path) as archive:
+            info = json.loads(archive.comment)
+            if not isinstance(info, dict) or not isinstance(info.get("time"), str):
+                raise BadZipFile("Missing backup timestamp")
+            datetime.fromisoformat(info["time"])
+            digest = info.get("digest")
+            if not isinstance(digest, str) or len(digest) != 64 or len(bytes.fromhex(digest)) != 32:
+                raise BadZipFile("Invalid backup checksum")
+            member = archive.getinfo("Portfolio.sqlite3")
+            if member.flag_bits & 1 or member.compress_type not in (ZIP_DEFLATED, ZIP_STORED):
+                raise BadZipFile("Unexpected backup encoding")
+            if verify:
+                with archive.open(member) as data:
+                    if file_digest(data, "sha256").hexdigest() != digest:
+                        raise BadZipFile("Archive verification failed")
+            return info
+    except (ValueError, KeyError, EOFError, zlib.error) as error:
+        # Permission, device and other I/O errors must never be classified as corruption.
+        raise BadZipFile("Invalid backup data") from error
 
 
-def snapshot(source, folder, now):
+def history_slot(path, *, verify=True):
+    """Preserve a damaged ZIP before allowing its normal slot to be reused."""
+    if path.is_symlink():
+        raise OSError("Linked archive")
+    try:
+        return metadata(path, verify)
+    except FileNotFoundError:
+        return None
+    except BadZipFile:
+        damaged = directory(path.parent / "damaged")
+        # A same-volume rename needs no additional space for the broken data.
+        path.rename(damaged / f"{path.stem}-{uuid4().hex}.zip")
+        return None
+
+
+def snapshot(source, folder, now, old):
     # SQLite's online backup API captures a consistent image, including committed WAL.
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         image = Path(tmp) / "Portfolio.sqlite3"
@@ -66,7 +95,6 @@ def snapshot(source, folder, now):
         latest = folder / "latest.zip"
         previous = folder / "previous.zip"
         weekly = folder / "weekly.zip"
-        old = metadata(latest, True) if latest.exists() else None
         if old and old["digest"] == digest:
             return
         staged = Path(tmp) / "new.zip"
@@ -77,10 +105,23 @@ def snapshot(source, folder, now):
             stream.flush()
             os.fsync(stream.fileno())
         metadata(staged, True)
+        if old is None and latest.exists():
+            # Keep the failed bytes without removing Latest before atomic replacement.
+            # A retry after a failed replace reuses the same hard link.
+            damaged = directory(folder / "damaged")
+            retained = damaged / f"latest-{fingerprint(latest)}.zip"
+            if retained.is_symlink():
+                raise OSError("Linked recovery file")
+            if not retained.exists():
+                os.link(latest, retained, follow_symlinks=False)
+            elif fingerprint(retained) != fingerprint(latest):
+                raise OSError("Recovery file changed")
         if old and datetime.fromisoformat(old["time"]).date() < now.date():
-            if previous.exists():
-                candidate = datetime.fromisoformat(metadata(previous, True)["time"]).date()
-                if not weekly.exists() or (candidate - datetime.fromisoformat(metadata(weekly)["time"]).date()).days >= 7:
+            previous_info = history_slot(previous)
+            if previous_info:
+                candidate = datetime.fromisoformat(previous_info["time"]).date()
+                weekly_info = history_slot(weekly)
+                if not weekly_info or (candidate - datetime.fromisoformat(weekly_info["time"]).date()).days >= 7:
                     publish(previous, weekly)
             publish(latest, previous)
         os.replace(staged, latest)
@@ -151,12 +192,18 @@ class Backups:
                 marker = folder / "build"
                 prior = marker.read_text() if marker.is_file() else None
                 # Capture before the first write under a different app build.
-                if unchanged:
-                    metadata(latest, True)
-                else:
-                    snapshot(path, folder, self.clock())
+                try:
+                    old = metadata(latest, True)
+                except FileNotFoundError:
+                    old = None
+                except BadZipFile:
+                    problem = "Latest backup is damaged. Check space and folder permissions, then reopen Settings to retry recovery."
+                    old = None
+                if not unchanged or old is None:
+                    snapshot(path, folder, self.clock(), old)
                 if prior != self.build:
                     if prior is not None:
+                        history_slot(folder / "before.zip")
                         publish(latest, folder / "before.zip")
                     with tempfile.TemporaryDirectory(dir=folder) as tmp:
                         staged = Path(tmp) / "build"
@@ -186,9 +233,22 @@ class Backups:
                 folder = self.folder(path)
                 for slot, label in SLOTS.items():
                     archive = folder / (slot + ".zip")
-                    if archive.exists():
-                        timestamp = datetime.fromisoformat(metadata(archive)["time"])
+                    if slot == "latest":
+                        try:
+                            info = metadata(archive, verify=bool(problem))
+                        except (BadZipFile, FileNotFoundError):
+                            problem = problem or "Latest backup unavailable. Reopen Settings to retry."
+                            continue
+                    else:
+                        info = history_slot(archive, verify=False)
+                    if info:
+                        timestamp = datetime.fromisoformat(info["time"])
                         rows.append((label, timestamp.strftime("%d %b %Y, %H:%M"), archive.stat().st_size))
+                damaged = folder / "damaged"
+                if damaged.is_symlink():
+                    raise OSError("Linked damaged folder")
+                retained = [p.stat().st_size for p in damaged.glob("*.zip")
+                            if not p.is_symlink() and p.is_file()]
                 total = 0
                 for name in ("automatic-backups", "import-backups", "upgrade-backups"):
                     parent = self.root / name
@@ -197,6 +257,7 @@ class Backups:
                                      if not p.is_symlink() and p.is_file() and p.suffix in (".zip", ".sqlite3"))
                 mirror = self.destination()
                 return dict(rows=rows, total=total, error=problem, destination=mirror,
+                            damaged_count=len(retained), damaged_bytes=sum(retained),
                             location=display_folder(mirror) if mirror else None,
                             verified=self.clock().strftime("%d %b %Y, %H:%M") if mirror and not problem else None)
             except Exception:

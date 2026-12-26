@@ -100,6 +100,13 @@ The title-bar arrows navigate backward and forward. Opening Settings verifies
 the additional copy again. Use **File → Show Additional Backup in Finder**
 to check cloud upload status or locate a recovery ZIP.
 
+If Latest is damaged, open **Settings & backup** to retry from the current
+database. LookThrough verifies a fresh copy and keeps damaged ZIPs under
+`automatic-backups/<database filename>/damaged/`. Settings shows their
+count and size separately. These files occupy extra space until you remove
+them. Check a working recovery copy before doing so. Rebuilding Latest
+cannot restore an earlier point in time.
+
 For protection if the Mac fails, choose **File → Choose Additional Backup
 Folder…** on a separate drive. This optional location gets one current ZIP
 per opened database. Files contain private data in unencrypted form.

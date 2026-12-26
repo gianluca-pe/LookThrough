@@ -454,3 +454,18 @@ The after view uses the same allocation, target, institution, currency and
 reserve calculations as the live pages. Incomplete funding data withholds
 the reserve comparison. Simulations expire with the page and do not change
 the ledger, saved snapshots, retirement assumptions or Monte Carlo inputs.
+
+### Repairing local backups (Mac build 7)
+
+If the Latest ZIP fails archive, metadata or checksum validation, LookThrough
+creates and validates a fresh SQLite snapshot from the current database.
+It preserves the damaged file under `automatic-backups/<database>/damaged/`
+before atomically replacing Latest. The additional copy is updated only
+after local success. If preservation or snapshot creation fails, Settings
+shows a warning and retries on the next check. File permissions and device
+errors do not count as archive corruption.
+
+A damaged historical ZIP is set aside when detected. A later rotation or
+build change may refill the slot. The app never labels a current snapshot
+as a recovered historical version. Damaged files stay outside the four
+active slots, count toward local backup storage and are never auto-deleted.

@@ -456,16 +456,36 @@ def exercise(delegate, evidence):
             js("document.querySelector('#automatic-backups').scrollIntoView()")
             capture("verified-copy")
             record("unchanged_database_recovery")
-            for day in range(2, 14):
-                manager.clock = lambda: datetime(2026, 9, day)
-                if day == 12:
-                    extra.rename(evidence / "Unplugged")
+            # A failed quarantine must leave the evidence and the good mirror intact.
+            damaged_dir = slots / "damaged"
+            damaged_dir.write_bytes(b"blocked")
+            initial_db = fingerprint(imported)
+            latest.write_bytes(b"broken latest")
+            assert manager.status(imported)["error"]
+            assert latest.read_bytes() == b"broken latest" and fingerprint(target) == original_zip
+            damaged_dir.rename(evidence / "obstruction")
+            navigate(current + "/settings", "#backup-recovery")
+            assert imported not in manager.errors and fingerprint(imported) == initial_db
+            assert fingerprint(latest) == fingerprint(target)
+            assert metadata(latest, True)["time"][:10] == "2026-09-01"
+            assert [p.read_bytes() for p in damaged_dir.glob("*.zip")] == [b"broken latest"]
+            record("repair_after_failed_preservation")
+
+            def post_price(day):
                 js(f"""window.posted=false;void fetch('{current}/values/price', {{
                     method:'POST',body:new URLSearchParams({{
                     csrf_token:document.querySelector('[name=csrf_token]').value,
                     instrument_id:'1',effective_date:'2026-09-{day:02}',currency_code:'USD',
                     price_amount:'{day}.123456'}})}}).then(r=>window.posted=r.redirected)""")
                 wait("window.posted")
+
+            for day in range(2, 14):
+                manager.clock = lambda: datetime(2026, 9, day)
+                if day == 4:
+                    (slots / "previous.zip").write_bytes(b"bad previous")
+                if day == 12:
+                    extra.rename(evidence / "Unplugged")
+                post_price(day)
                 assert len(list(slots.glob("*.zip"))) <= 4
                 if day == 12:
                     assert imported in manager.errors
@@ -476,6 +496,29 @@ def exercise(delegate, evidence):
             times = {p.stem: metadata(p, True)["time"][:10] for p in slots.glob("*.zip")}
             assert times == {"latest": "2026-09-13", "previous": "2026-09-12",
                              "weekly": "2026-09-08", "before": "2026-09-01"}, times
+            # Fail the checksum with a readable ZIP, then exercise the next real POST.
+            from zipfile import ZipFile
+            history = {p: fingerprint(p) for p in slots.glob("*.zip") if p != latest}
+            with ZipFile(latest, "a") as archive:
+                info = json.loads(archive.comment)
+                info["digest"] = "0" * 64
+                archive.comment = json.dumps(info).encode()
+            failed_digest = fingerprint(latest)
+            old_digest = metadata(target, True)["digest"]
+            manager.clock = lambda: datetime(2026, 9, 14)
+            post_price(14)
+            assert imported not in manager.errors
+            assert metadata(latest, True)["digest"] != old_digest
+            assert fingerprint(target) == fingerprint(latest)
+            assert all(fingerprint(p) == digest for p, digest in history.items())
+            assert fingerprint(saved) == original
+            assert failed_digest in [fingerprint(p) for p in damaged_dir.glob("*.zip")]
+            assert len(list(damaged_dir.glob("*.zip"))) == 3
+            navigate(current + "/settings", "#backup-recovery")
+            wait("document.querySelector('#backup-recovery')?.innerText.includes('3 (')")
+            js("document.querySelector('#automatic-backups').scrollIntoView()")
+            capture("backup-repair")
+            record("local_backup_repair")
             manager.configure(None)
             js("location.reload()")
             wait("document.querySelectorAll('#automatic-backups dt').length === 4")
