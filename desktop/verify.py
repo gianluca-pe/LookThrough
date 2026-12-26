@@ -94,6 +94,10 @@ def exercise(delegate, evidence):
 
         try:
             wait("document.querySelector('.database-card')")
+            from app.version import BUILD, DISPLAY_VERSION
+            assert native(lambda: view.window().title()) == f"LookThrough · {DISPLAY_VERSION}"
+            assert js("document.querySelector('#app-version').textContent") == DISPLAY_VERSION
+            record("display_version", DISPLAY_VERSION)
             record("origin", delegate.origin)
             record("chooser", js("document.querySelectorAll('.database-card').length"))
             capture("chooser")
@@ -435,11 +439,17 @@ def exercise(delegate, evidence):
             slots = manager.folder(imported)
             latest = slots / "latest.zip"
             assert latest.stat().st_size < imported.stat().st_size
-            manager.build = "test-update"
+            marker = slots / "build"
+            assert marker.read_text() == str(BUILD)
+            assert not (slots / "before.zip").exists()
+            # Simulate an older installation on disk, keeping the actual running build.
+            marker.write_text(str(BUILD - 1))
             manager.seen.clear()
             manager.opening_check(imported)
             original_zip = fingerprint(latest)
             assert fingerprint(slots / "before.zip") == original_zip
+            assert marker.read_text() == str(BUILD)
+            record("backup_build", marker.read_text())
             extra = evidence / "Drive"
             extra.mkdir()
             # Hold a real folder change while checking AppKit and Settings responsiveness.
@@ -563,6 +573,12 @@ def exercise(delegate, evidence):
             wait("document.querySelector('#backup-recovery')?.innerText.includes('3 (')")
             js("document.querySelector('#automatic-backups').scrollIntoView()")
             capture("backup-repair")
+            # Reopening on the same build after edits must preserve the original.
+            manager.seen.clear()
+            manager.opening_check(imported)
+            assert fingerprint(latest) != original_zip
+            assert fingerprint(slots / "before.zip") == original_zip
+            record("same_build_preserved")
             record("local_backup_repair")
             manager.change_location(None).result(timeout=10)
             navigate(current + "/settings", "#automatic-backups dt")

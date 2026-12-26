@@ -8,6 +8,7 @@ from hashlib import sha256
 from http.client import HTTPConnection
 import json
 import os
+import plistlib
 from pathlib import Path
 import shutil
 import socket
@@ -19,6 +20,7 @@ from time import monotonic, sleep
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from desktop.samples import prepare_samples
+from app.version import BUILD, DISPLAY_VERSION, RELEASE
 
 NAME = "LookThrough"
 BUNDLE = ROOT / "dist" / (NAME + ".app")
@@ -113,6 +115,10 @@ def lifecycle(out):
 def run():
     out = Path(tempfile.mkdtemp(prefix="lt-preview-", dir="/tmp")).resolve()
     print("Artifacts", out, flush=True)
+    with (BUNDLE / "Contents/Info.plist").open("rb") as stream:
+        info = plistlib.load(stream)
+    assert info["CFBundleVersion"] == str(BUILD)
+    assert info["CFBundleShortVersionString"] == RELEASE.partition("-")[0]
     # Never fall back to a pre-existing server on the daily port.
     with socket.socket() as check:
         check.bind(("127.0.0.1", 5001))
@@ -138,6 +144,10 @@ def run():
         print("Native evidence", evidence, flush=True)
         checks = json.loads((evidence / "checks.json").read_text())
         assert checks.get("passed") and "failed" not in checks, log.read_text()
+        assert checks["display_version"] == DISPLAY_VERSION
+        assert checks["backup_build"] == info["CFBundleVersion"]
+        assert checks["same_build_preserved"]
+        print("Verified chooser, title, bundle and backup marker", DISPLAY_VERSION)
         # Inspect only disposable files after Launch Services confirms exit.
         from desktop.backups import metadata
         import sqlite3

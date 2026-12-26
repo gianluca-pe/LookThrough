@@ -393,7 +393,15 @@ loopback directly regardless of curl configuration or proxy environment variable
 Early exits report the server status; timeout reports the readiness-check error
 and stops the attempted server. Direct `./run.sh` startup has no readiness timeout.
 
-## Mac Beta 1
+## Mac beta
+
+The database chooser and Mac window title show the release and build from
+`app/version.py`. The Mac bundle uses the numeric portion of the release
+for its short version and the build number for its build identifier. Both
+source and packaged Mac launches use that same build number for automatic
+backups. A changed marker, including an older source-launch marker, triggers
+the existing pre-update copy on opening. Reopening the same build preserves
+that copy. No schema, backup format or calculation versions change.
 
 The Mac app runs the same chooser and portfolio services in a private
 WKWebView session. Waitress binds to a macOS-assigned port on 127.0.0.1.

@@ -1,7 +1,10 @@
 # Build from the worktree root using desktop/preview.spec.
 from pathlib import Path
+from runpy import run_path
 
 root = Path(SPECPATH).parent
+# Read the same constants as the app without loading Flask during packaging.
+release = run_path(str(root / 'app/version.py'))
 name = 'LookThrough'
 data = [(str(root / path), path) for path in ('app/templates', 'app/static')]
 data += [(str(path), 'migrations') for path in
@@ -14,5 +17,7 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=name, console=False)
 coll = COLLECT(exe, a.binaries, a.datas, name=name)
 app = BUNDLE(coll, name=name + '.app', bundle_identifier='local.lookthrough.mac',
              icon=str(root / 'build/preview.icns'),
-             info_plist={'CFBundleVersion': '11', 'CFBundleShortVersionString': '1.0.0', 'NSHighResolutionCapable': True, 'CFBundleDisplayName': name,
+             version=release['MAC_SHORT_VERSION'],
+             info_plist={'CFBundleVersion': str(release['BUILD']),
+                         'NSHighResolutionCapable': True, 'CFBundleDisplayName': name,
                          'NSAppTransportSecurity': {'NSAllowsLocalNetworking': True}})

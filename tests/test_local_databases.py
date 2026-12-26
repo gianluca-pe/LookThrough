@@ -372,3 +372,11 @@ def test_legacy_additional_portfolio_rows_preserve_existing_working_selection(la
     payload = client.get(prefix + '/backup/export').json
     assert [row['name'] for row in payload['tables']['portfolios']] == ['Established working portfolio', 'Additional preserved record']
     assert local.fingerprint(path) == before
+
+
+def test_chooser_displays_release_and_build_without_scripts(launcher):
+    from app.version import BUILD, RELEASE
+
+    page = launcher.test_client().get("/").get_data(as_text=True)
+    assert f'id="app-version">{RELEASE} · Build {BUILD}</span>' in page
+    assert "On this computer" in page

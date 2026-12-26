@@ -80,7 +80,8 @@ class Desktop(NSObject):
             frame, style, Mac.NSBackingStoreBuffered, False)
         window.setReleasedWhenClosed_(False)
         window.setDelegate_(self)
-        window.setTitle_(TITLE + (" · Report" if self.windows else " · Mac Beta 1"))
+        from app.version import DISPLAY_VERSION
+        window.setTitle_(f"{TITLE} · {'Report' if self.windows else DISPLAY_VERSION}")
         window.setContentMinSize_(Mac.NSMakeSize(400, 380))
         view = WK.WKWebView.alloc().initWithFrame_configuration_(frame, config)
         view.setNavigationDelegate_(self)
@@ -390,9 +391,8 @@ def main():
             try:
                 resources.enter_context(exclusive(folder))
                 from desktop.backups import Backups
-                from Foundation import NSBundle
-                build = NSBundle.mainBundle().objectForInfoDictionaryKey_("CFBundleVersion")
-                delegate.backups = Backups(folder, str(build or "source"))
+                from app.version import BUILD
+                delegate.backups = Backups(folder, str(BUILD))
                 resources.callback(delegate.backups.close)
                 origin, token = resources.enter_context(serve(folder, delegate.backups))
                 delegate.start(origin, token)

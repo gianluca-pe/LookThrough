@@ -194,6 +194,16 @@ Numerical/data-integrity protections must remain meaningful through that change.
 
 ## Local release procedure
 
+Edit `app/version.py` only for the application identity. Set `RELEASE` for
+a new public release and increment `BUILD` for each new Mac build, even
+during the same beta. Rebuilding an unchanged build keeps its number.
+The beta label stays in the app. PyInstaller uses the numeric part before
+the hyphen for `CFBundleShortVersionString` and the decimal build number for
+`CFBundleVersion`. After beta, DateVer can use a dotted numeric date in
+`RELEASE`. Keep counting builds separately so two updates on the same day
+can each trigger a pre-update backup. Leave schema, archive, model and
+draw identifiers independent.
+
 Use a clean checkout without private files. Review all files to be committed,
 license notices and generic fixture data; run relevant verification and record
 actual limitations in RELEASE-NOTES.md. Commit and tag an accepted release without
@@ -266,8 +276,12 @@ Mac backup verification runs inside the same packaged acceptance test.
 Review the rotation dates in checks.json and the backups screenshot.
 The test uses a simulated build change, dated price edits, an unavailable
 destination followed by reconnection, ZIP recovery under a new name and
-a truncated archive. Bump CFBundleVersion for each new build to trigger
-the pre-update snapshot. Snapshot creation uses SQLite online backup,
+a truncated archive. The check compares the built plist, native title,
+browser and Mac chooser labels, and the per-database build marker. It
+simulates an earlier marker on disk, then checks that reopening the same
+build after edits preserves the pre-update archive. Inspect `display_version`,
+`backup_build` and `same_build_preserved` in checks.json and version-narrow.png.
+Snapshot creation uses SQLite online backup,
 validation and SHA-256 verification before atomic replacement. Allow
 temporary space for an uncompressed database and staged archives.
 

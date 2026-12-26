@@ -31,6 +31,15 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  for(let i=0;i<2;i++){
    await navigate(base+'/');
    await waitFor("document.querySelectorAll('.database-card').length===2");
+   assert.equal(await evaluate("document.querySelector('#app-version').textContent"), JSON.parse(read('checks.json')).display_version);
+   if (!i) {
+     await call('Emulation.setScriptExecutionDisabled',{value:true});
+     await call('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:false});
+     assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"));
+     await screenshot(evidence+'/version-narrow.png');
+     await call('Emulation.setDeviceMetricsOverride',{width:1400,height:1050,deviceScaleFactor:1,mobile:false});
+     await call('Emulation.setScriptExecutionDisabled',{value:false});
+   }
    await evaluate(`document.querySelectorAll('.database-card button')[${i}].click()`);
    await waitFor("!!document.querySelector('.headline') && !!window.Chart && !!Chart.getChart(document.querySelector('canvas'))");
    assert.equal(await evaluate("document.querySelector('.headline').innerText"),JSON.parse(read('checks.json'))['total_'+i]);

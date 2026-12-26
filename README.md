@@ -5,9 +5,8 @@ facts manually, inspect consolidated values and allocation, and explore retireme
 under explicit assumptions. The application runs on your computer; it is not a
 broker connection or a hosted service.
 
-**Version: 1.0.0-beta.2.** A beta release for local, single-user portfolio monitoring
-and retirement planning.
-See [release notes](RELEASE-NOTES.md) for verification and limitations.
+The database chooser shows the [current release and build](app/version.py).
+See the [beta release notes](RELEASE-NOTES.md) for verification and limitations.
 
 ## What it does
 
@@ -68,7 +67,7 @@ The preview compares allocation, target gaps, currency, institutions,
 buckets and ten-year reserves. It does not record transactions or model
 fees, taxes or trade execution. Reset clears the scenario.
 
-## LookThrough for Mac · Beta 1
+## LookThrough for Mac · Beta
 
 This local Apple silicon build packages the web interface and Python runtime.
 Open **LookThrough.app** from Applications. The first launch starts empty.
@@ -91,6 +90,7 @@ For build and verification instructions see [Development](DEVELOPMENT.md#mac-bet
    backup off this Mac. Copies in the same folder share the same disk risk.
 
 Use ⌘O for the chooser, ⌘P for printing, ⌘W to close a report and ⌘Q to quit.
+The main window title shows the same release and build as the chooser.
 Quit before replacing the app. Keep the prior app until you verify the update.
 
 ### Automatic Mac backups

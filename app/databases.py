@@ -27,6 +27,7 @@ from app.services.local_databases import (
     inspect_database, new_filename, upgrade_database,
 )
 from app.template_filters import register_filters
+from app.version import DISPLAY_VERSION
 
 
 class ChooseForm(FlaskForm):
@@ -168,6 +169,7 @@ def create_launcher(config=None):
     presentation = Blueprint('database_presentation', __name__)
     register_filters(presentation)
     application.register_blueprint(presentation)
+    application.jinja_env.globals['display_version'] = DISPLAY_VERSION
     application.jinja_env.globals['static_url'] = lambda filename: url_for('static', filename=filename)
     dispatcher = DatasetDispatcher(application.wsgi_app, folder, token_hex(32), dict(config or {}))
     application.wsgi_app = LocalHostOnly(dispatcher)
