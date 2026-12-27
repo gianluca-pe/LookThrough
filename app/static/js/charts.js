@@ -191,6 +191,7 @@
       var title = el.getAttribute("data-title") || "Included value";
       var canvas = el.querySelector("canvas");
       if (!canvas || !labels.length || labels.length !== values.length) return;
+      el.hidden = false;
       var displayLabels = labels.map(function (label, i) {
         if (percentages.length !== labels.length || percentages[i] === null) {
           return label;

@@ -29,8 +29,9 @@
   --color-focus:         #2f6fb2;
 
   /* Typography */
-  --font-ui:  ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-num: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-ui:   ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-num:  var(--font-mono);
 
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -345,7 +346,7 @@ a:hover { text-decoration: underline; }
 
 /* ---------- 8. Tables ---------- */
 
-.table-wrap { overflow-x: auto; }
+.table-wrap { position: relative; overflow-x: auto; }
 
 /* FX maintenance follows the existing settings cards and table typography. */
 .fx-heading-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); flex-wrap:wrap; }
@@ -810,7 +811,7 @@ form:has(#tracking_mode-statement_valued:checked) .block-quantity { display: non
 .catalogue-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0 0 var(--space-4);
 }
 .catalogue-tabs a {
@@ -822,6 +823,7 @@ form:has(#tracking_mode-statement_valued:checked) .block-quantity { display: non
   border-radius: var(--radius);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  font-weight: 500;
 }
 .catalogue-tabs a:hover {
   background: var(--color-surface-sunk);
@@ -831,7 +833,6 @@ form:has(#tracking_mode-statement_valued:checked) .block-quantity { display: non
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);
-  font-weight: 600;
 }
 .catalogue-count {
   font-family: var(--font-num);
@@ -1375,65 +1376,150 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
   .web-preview .retirement-report :is(th, td) { padding: 3px; white-space: normal; }
 }
 
-/* Overview keeps totals, controls and exceptions in view. */
-.overview-controls {
+/* Shared calm-page system: Overview, Holdings, Accounts, and Instruments.
+   Keeps totals, controls, and exceptions clear with minimal visual chrome. */
+.overview-controls,
+.page-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2) var(--space-5);
   margin-left: auto;
 }
-.overview-controls .asof-form { margin: 0; gap: var(--space-2); }
-.overview-controls .field-error { flex-basis: 100%; }
-.overview-controls .hint, .overview-date { display: none; }
-.overview-page {
+:is(.overview-controls, .page-controls) .asof-form { margin: 0; gap: var(--space-2); }
+:is(.overview-controls, .page-controls) .field-error { flex-basis: 100%; }
+:is(.overview-controls, .page-controls) .hint,
+.overview-date,
+.print-as-of { display: none; }
+
+.overview-page,
+.surface-page {
   --font-num: var(--font-ui);
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
 }
-.overview-page .card {
+:is(.overview-page, .surface-page) .card {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   padding: 0;
 }
-.overview-page .card + .card {
+:is(.overview-page, .surface-page) .card + .card {
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-4);
 }
-.overview-page .headline { font-size: clamp(1.6rem, 4vw, 2.25rem); line-height: 1.2; }
-.overview-page .headline .money { white-space: normal; overflow-wrap: anywhere; }
-.overview-page .headline .ccy { font-size: var(--text-lg); font-weight: 500; }
-.overview-page summary { cursor: pointer; color: var(--color-accent); font-size: var(--text-sm); }
-.overview-page details[open] > summary { margin-bottom: var(--space-2); }
-.overview-page .card-head h2 { margin-right: auto; }
-.overview-page .card-head a { font-size: var(--text-sm); }
-.overview-page .chart-box { max-width: none; height: 12rem; }
-.overview-page table.data th { text-transform: none; letter-spacing: normal; font-size: inherit; }
-.overview-page table.data :is(th, td) { padding-inline: var(--space-2); }
-.overview-page table.data tfoot td { font-weight: 600; }
-.overview-page .form-actions { flex-wrap: wrap; }
-#overview-notes { margin-bottom: var(--space-5); font-size: var(--text-sm); }
+:is(.overview-page, .surface-page) .headline { font-size: clamp(1.6rem, 4vw, 2.25rem); line-height: 1.2; }
+:is(.overview-page, .surface-page) .headline .money { white-space: normal; overflow-wrap: anywhere; }
+:is(.overview-page, .surface-page) .headline .ccy { font-size: var(--text-lg); font-weight: 500; }
+:is(.overview-page, .surface-page) summary { cursor: pointer; color: var(--color-accent); font-size: var(--text-sm); }
+:is(.overview-page, .surface-page) details[open] > summary { margin-bottom: var(--space-2); }
+:is(.overview-page, .surface-page) .card-head { align-items: center; }
+:is(.overview-page, .surface-page) .card-head h2 { margin-right: auto; }
+:is(.overview-page, .surface-page) .card-head a:not(.btn) { font-size: var(--text-sm); }
+:is(.overview-page, .surface-page) .chart-box { max-width: none; height: 12rem; }
+:is(.overview-page, .surface-page) table.data th { text-transform: none; letter-spacing: normal; font-size: inherit; }
+:is(.overview-page, .surface-page) table.data :is(th, td) { padding-inline: var(--space-2); }
+:is(.overview-page, .surface-page) table.data tfoot td { font-weight: 600; }
+:is(.overview-page, .surface-page) .form-actions { flex-wrap: wrap; }
+:is(.overview-page, .surface-page) .empty-state:not(.empty-state-inline) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: var(--space-2) 0;
+}
+:is(.overview-page, .surface-page) .code-inline {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+.page-toolbar .meta { margin-left: auto; }
+
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+.item-meta-lead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+}
+
+.row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.cell-sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+#overview-notes,
+.page-notes {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+:is(#overview-notes, .page-notes) p { max-width: 52rem; }
+:is(#overview-notes, .page-notes) > :last-child { margin-bottom: 0; }
+
+.surface-page dl.kv {
+  gap: var(--space-2) var(--space-5);
+}
+.surface-page dl.kv dt {
+  color: var(--color-text-muted);
+}
+
 @container (min-width: 58rem) {
-  .overview-page [aria-labelledby="currency-totals-heading"] {
+  .overview-page [aria-labelledby="currency-totals-heading"],
+  .surface-page .split-breakdown {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     column-gap: var(--space-5);
+    align-items: start;
   }
-  #currency-totals-heading, #currency-totals-heading + :is(p, .table-wrap) { grid-column: 1 / -1; }
+  #currency-totals-heading,
+  #currency-totals-heading + :is(p, .table-wrap),
+  .surface-page .split-breakdown > h2,
+  .surface-page .split-breakdown > .card-head,
+  .surface-page .split-breakdown > [hidden] + .table-wrap,
+  .surface-page .split-breakdown > h2 + :is(p, .table-wrap) { grid-column: 1 / -1; }
 }
 @media (max-width: 58rem) {
-  .overview-controls { margin-left: 0; }
+  .overview-controls,
+  .page-controls { margin-left: 0; }
+  .page-toolbar .meta { margin-left: 0; }
 }
 @media (scripting: none) {
-  .overview-page .chart-box { display: none; }
-  .overview-page .table-wrap { grid-column: 1 / -1; }
+  :is(.overview-page, .surface-page) .chart-box { display: none; }
+  :is(.overview-page, .surface-page) .table-wrap { grid-column: 1 / -1; }
 }
 @media print {
-  .overview-controls { display: none; }
-  .overview-date { display: inline; }
-  .overview-page .card { break-inside: avoid; }
+  .overview-controls,
+  .page-controls { display: none; }
+  .overview-date,
+  .print-as-of { display: inline; }
+  :is(.overview-page, .surface-page) .card { break-inside: avoid; }
 }
 
 /* Keep alert counts visible while the individual fixes are folded. */

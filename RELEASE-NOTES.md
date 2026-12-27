@@ -14,6 +14,15 @@ accepts formats 1–12. The chooser reviews older databases before upgrade.
 The Mac build is ad hoc signed for local use. Distribution signing,
 notarization and clean-machine installation remain unverified.
 
+### Build 15 · Holdings, Accounts and Instruments
+
+Holdings puts Update values first for existing portfolios and keeps the
+date selector available on empty historical views. Accounts preserves the
+selected date when opening an account. Incomplete and stale balances are
+flagged in the list and on the account page. The classification editor
+shows the effective date and groups definitions in the Role & bucket guide.
+Calculations and stored data are unchanged.
+
 ### Build 14 · Overview
 
 The date and reporting currency sit beside the page title on wide screens.

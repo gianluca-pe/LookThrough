@@ -294,8 +294,13 @@ It starts run.sh in a temporary copy with independently generated samples.
 It launches the bundle through Launch Services and compares both
 Overview allocation charts and tables and both Holdings tables with headless Chrome.
 Native checks verify Overview with and without alerts, keyboard access to
-corrective actions and links to Funding & buckets, Planner and Accounts. Inspect the numbered screenshots
-and attention.png in the printed evidence folder.
+corrective actions and links to Funding & buckets, Planner and Accounts.
+Inspect the numbered screenshots for current and incomplete portfolios,
+including account details, holdings and instruments. Compare classification.png
+with classification-narrow.png. At 440 points with page JavaScript disabled,
+the test checks table access without a chart placeholder and submits a blank
+classification date by keyboard. The error must link to the date field and
+focus must return there. See `plain_classification_recovery` in checks.json.
 
 For reserve checks, run `.venv/bin/python tests/funding_demo.py --state surplus --port 5191`
 and `node tests/funding_browser.cjs 5191 surplus` in separate terminals.

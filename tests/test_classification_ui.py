@@ -140,7 +140,7 @@ def test_editor_simple_role_round_trips_as_exact_100(
     assert "Effective 8 Aug 2026" in row
     editor = client.get("/instruments/1/classification").get_data(as_text=True)
     assert "Current classification" in editor and "Equity" in editor
-    assert "Effective 8 Aug 2026" in editor
+    assert "<dt>Effective date</dt>" in editor and "<dd>8 Aug 2026</dd>" in editor
 
 
 def test_editor_only_asks_for_used_inputs_and_preserves_legacy_metadata(

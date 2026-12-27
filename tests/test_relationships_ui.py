@@ -183,8 +183,9 @@ def test_accounts_index_relationship_table_compact_states(
     other = section.split('<th scope="row">Other Bank</th>', 1)[1].split("</tr>", 1)[0]
     assert "No minimum recorded" in other
     assert 'aria-label="Add relationship minimum for Other Bank"' in other
-    # Gross relationship value is stated as distinct from share/access.
-    assert "portfolio share and present access do not reduce them" in section
+    # Gross relationship value is stated as distinct from share/access in notes.
+    notes = body.split('id="accounts-notes"', 1)[1]
+    assert "portfolio share and present access do not reduce them" in notes
     assert_no_inline_script(body, OVERVIEW_CHART_SCRIPTS)
 
 
@@ -228,7 +229,7 @@ def test_account_detail_relationship_card_states(
     assert "85,573.00" in card and "90,000.00" in card
     assert "Below minimum" in card
     assert "Review relationship minimum" in card
-    assert "full tracked account values" in card
+    assert "full tracked account values" in body.split('id="account-notes"', 1)[1]
 
     _rule(app, institution_id, eligible_id, threshold="75000")
     body = client.get(f"/accounts/{eligible_id}?as_of=2026-08-28").get_data(as_text=True)

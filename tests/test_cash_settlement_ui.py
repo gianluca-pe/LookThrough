@@ -196,7 +196,7 @@ def test_index_names_destination_and_suppresses_confirmation(
 ) -> None:
     body = client.get("/accounts").get_data(as_text=True)
     row = body.split("Brokerage SGD", 1)[1].split("</tr>", 1)[0]
-    assert "activity cash settles in" in row
+    assert "Settles in" in row
     assert f'href="/accounts/{linked["wma_id"]}">Settlement SGD</a>' in row
     # Never aggregate, never zero, and no confirmation action while linked.
     assert "included in aggregate" not in row

@@ -71,7 +71,7 @@ def test_holdings_confirmed_zero_cash_is_a_real_value(
         _confirm(portfolio, account, "0")
     body = client.get("/holdings").get_data(as_text=True)
     cash = body.split('id="cash-heading"', 1)[1]
-    assert "0.00" in cash and "1 cash balances valued" in cash
+    assert "0.00" in cash and "1 cash balance valued" in cash
 
 
 def test_holdings_sort_by_reporting_value_desc_missing_last(

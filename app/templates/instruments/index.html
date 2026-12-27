@@ -2,10 +2,14 @@
 {% from "_macros.html" import as_of_form, badge, empty_state %}
 {% block title %}Instruments{% endblock %}
 {% block heading %}Instruments{% endblock %}
-{% block as_of %}<span class="as-of">Classifications as of {{ as_of_date|display_date }}</span>{% endblock %}
+{% block as_of %}
+<div class="page-controls">
+  {{ as_of_form("instruments.index", as_of_date, label="As of", extra_params={"view": instrument_view}) }}
+</div>
+<span class="as-of print-as-of">Classifications as of {{ as_of_date|display_date }}</span>
+{% endblock %}
 {% block content %}
-{{ as_of_form("instruments.index", as_of_date, label="Show classifications as of", extra_params={"view": instrument_view}) }}
-
+<div class="surface-page">
 <nav class="catalogue-tabs" aria-label="Instrument catalogue view">
   {% for view_code in instrument_view_codes %}
   <a href="{{ url_for('instruments.index', view=view_code, as_of=as_of_date.isoformat()) }}"
@@ -15,10 +19,9 @@
   {% endfor %}
 </nav>
 
-<p class="lede">Allocation roles are used in the Asset allocation card and retirement projection. FIRE buckets are used in Ten-year funding and the projection's withdrawal order. LookThrough does not infer either value.</p>
-
 {% if instruments %}
-<div class="table-wrap">
+<section class="card" aria-label="Instruments">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Instruments">
 <table class="data">
   <thead>
     <tr>
@@ -32,19 +35,24 @@
   <tbody>
   {% for instrument in instruments %}
     <tr>
-      <th scope="row">{{ instrument.name }}<br>
-        <span class="meta">{{ instrument.ticker_or_isin or "No identifier" }} · {{ instrument.instrument_type|replace('_', ' ')|title }} · {{ instrument.valuation_currency_code }}</span></th>
+      <th scope="row">{{ instrument.name }}
+        <div class="item-meta">
+          {% if instrument.ticker_or_isin %}<span class="code-inline">{{ instrument.ticker_or_isin }}</span>{% endif %}
+          <span>{{ "ETF" if instrument.instrument_type == "etf" else instrument.instrument_type|replace('_', ' ')|title }}</span>
+          <span>{{ instrument.valuation_currency_code }}</span>
+        </div>
+      </th>
       <td>
       {% if instrument.role_weights %}
         {% for role in instrument.role_weights %}{{ role.label }}{% if role.weight_decimal != 1 %} {{ role.weight_decimal|percentage_amount(none) }}%{% endif %}{{ ", " if not loop.last }}{% endfor %}
-        <br><span class="meta">Effective {{ instrument.classification_date|display_date }}</span>
+        <span class="cell-sub">Effective {{ instrument.classification_date|display_date }}</span>
       {% else %}
         {{ badge("missing", "Unclassified") }}
       {% endif %}
       </td>
       <td>
         {% if instrument.fire_bucket_code %}{{ fire_bucket_labels[instrument.fire_bucket_code] }}
-        {% else %}<span class="meta">— not set</span>{% endif %}
+        {% else %}<span class="meta">—</span>{% endif %}
       </td>
       {% if instrument_view == "all" %}
       <td>
@@ -57,11 +65,11 @@
         {% if instrument_view == "current" and default_view %}
         <a href="{{ url_for('instruments.edit_classification', instrument_id=instrument.id) }}"
            aria-label="{{ "Edit classification" if instrument.is_classified else "Classify" }} {{ instrument.name }}">
-          {{- "Edit classification" if instrument.is_classified else "Classify" -}}</a>
+          {{- "Edit →" if instrument.is_classified else "Classify →" -}}</a>
         {% else %}
         <a href="{{ url_for('instruments.edit_classification', instrument_id=instrument.id, view=instrument_view, as_of=as_of_date.isoformat()) }}"
            aria-label="{{ "Edit classification" if instrument.is_classified else "Classify" }} {{ instrument.name }}">
-          {{- "Edit classification" if instrument.is_classified else "Classify" -}}</a>
+          {{- "Edit →" if instrument.is_classified else "Classify →" -}}</a>
         {% endif %}
       </td>
     </tr>
@@ -69,6 +77,7 @@
   </tbody>
 </table>
 </div>
+</section>
 {% else %}
 {% call empty_state() %}
   {% if instrument_view == "current" %}
@@ -83,4 +92,10 @@
   {% endif %}
 {% endcall %}
 {% endif %}
+
+<details id="instruments-notes" class="page-notes">
+  <summary>Classification notes</summary>
+  <p>Allocation roles are used in Asset allocation and retirement projections. FIRE buckets are used in Ten-year funding and deterministic withdrawal order. Both are entered manually.</p>
+</details>
+</div>
 {% endblock %}

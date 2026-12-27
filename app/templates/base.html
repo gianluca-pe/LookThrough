@@ -50,7 +50,15 @@
     </nav>
   </details>
   <span class="spacer"></span>
-  {% set activity_style = "btn" if request.endpoint == "overview.show" else "btn btn-primary" %}
+  {% set quiet_activity = request.endpoint in (
+    "overview.show",
+    "positions.holdings",
+    "accounts.index",
+    "accounts.detail",
+    "instruments.index",
+    "instruments.edit_classification",
+  ) %}
+  {% set activity_style = "btn" if quiet_activity else "btn btn-primary" %}
   {% if add_activity_endpoint %}
   <a class="{{ activity_style }}" href="{{ url_for(add_activity_endpoint) }}">+ Add activity</a>
   {% else %}

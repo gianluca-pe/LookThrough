@@ -198,13 +198,15 @@ def test_holdings_values_and_reporting_ccy(client: FlaskClient, account_id: int)
         "instrument_id": 1, "effective_date": "2026-08-01",
         "price_amount": "10.25", "currency_code": "EUR",
     })
-    body = client.get("/holdings").get_data(as_text=True)
+    body = client.get("/holdings?as_of=2026-08-02").get_data(as_text=True)
     assert "10,250" in body  # 1,000 units × 10.25
-    assert "reporting ccy" in body
+    assert "Reporting in EUR" in body
     assert '<span class="money">1,000</span>' in body
-    # Current values carry no badge.
-    row = body.split("Global Fund", 1)[1].split("</tr>", 1)[0]
+    # Current values carry no badge or redundant FX/status column.
+    row = body.split('<th scope="row">Global Fund</th>', 1)[1].split("</tr>", 1)[0]
     assert "badge" not in row
+    assert "FX" not in row
+    assert '<th scope="col">Status</th>' not in body.split('id="investments-heading"', 1)[1].split('</section>', 1)[0]
 
 
 def test_holdings_stale_badge(client: FlaskClient, account_id: int) -> None:
@@ -233,7 +235,7 @@ def test_statement_valued_position_never_shows_units(
     client.get("/holdings")  # consume the success flash
     body = client.get("/holdings").get_data(as_text=True)
     row = body.split('<th scope="row">Endowment Plan</th>', 1)[1].split("</tr>", 1)[0]
-    assert "Statement value" in row
+    assert '<span class="meta">Statement</span>' in row
     assert "61,000" in row
     assert "units" not in row.lower()
 

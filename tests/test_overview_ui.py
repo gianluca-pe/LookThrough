@@ -537,7 +537,7 @@ def test_overview_institution_and_currency_charts_match_exact_tables(
     assert "Share" in currency and "Data state" not in currency
     assert "69.0%" in currency and "31.0%" in currency
     assert "underlying currency exposure" in body.split('id="overview-notes"')[1]
-    assert "charts show only known reporting values" in institution.lower()
+    assert "charts show known reporting values" in accounts.split('id="accounts-notes"')[1].lower()
     assert_no_inline_script(body, OVERVIEW_CHART_SCRIPTS)
 
 

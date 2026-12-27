@@ -118,12 +118,32 @@ currency and underlying exposure. Unclassified amounts and unavailable target
 comparisons remain visible alongside allocation.
 
 Accounts shows Value by institution between the account list and
-relationship minimums. Percentages use the known included total and
+relationship minimums, using the same header date/currency controls,
+exception-only status column, lighter dividers and collapsed Calculation
+notes as Overview. Percentages use the known included total and
 portfolio shares. Missing amounts and undefined percentages stay explicit.
 Commercial minimums continue to use full eligible balances. Reporting
 currency selections on Accounts, Overview and Funding & buckets affect
 the current view only. Overview's related links preserve the date and
 currency. The planner keeps its own plan inputs and review requirements.
+
+Holdings, Account detail and Instruments place the date beside the title on
+wide screens. Holdings keeps the date selector available even before the first
+holding existed. Update values is the primary action when positions or cash
+exist. Holdings omits same-currency FX labels and hides the Status column
+when there are no exceptions or fixed deposit details to show.
+
+Account links preserve the selected date when opening an account and returning
+to Accounts. Partial and Stale badges appear beside affected amounts in both
+views. Account detail leads with the included amount and expands the gross
+value and access breakdown for partial, stale or missing values, share and
+access restrictions, access notes or term liquidity. The institution table
+remains available when the chart cannot load.
+
+The classification editor labels the current classification's effective date
+and puts definitions in the Role & bucket guide. These pages use the system
+font with tabular figures for amounts and monospace for identifiers and
+account references.
 
 Retirement → Funding & buckets contains FIRE buckets and the ten-year
 reserve assessment at `/retirement/funding`. The assessment compares

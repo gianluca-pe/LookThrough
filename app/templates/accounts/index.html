@@ -2,17 +2,29 @@
 {% from "_macros.html" import empty_state, money, money_missing, badge, sort_th with context %}
 {% block title %}Accounts{% endblock %}
 {% block heading %}Accounts{% endblock %}
-{% block as_of %}<span class="as-of">Cash as of {{ as_of_date|display_date }} · reporting in {{ reporting_currency }}</span>{% endblock %}
+{% block as_of %}
+<div class="page-controls">
+  {% include '_reporting_controls.html' %}
+</div>
+<span class="as-of print-as-of">Cash as of {{ as_of_date|display_date }} · reporting in {{ reporting_currency }}</span>
+{% endblock %}
 {% block scripts %}
 <script src="{{ static_url('js/vendor/chart.umd.min.js') }}" defer></script>
 <script src="{{ static_url('js/charts.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-{% include '_reporting_controls.html' %}
+<div class="surface-page">
 {% set view_currency = {'ccy': reporting_currency} if request.args.get('ccy') else {} %}
+{% set dated_params = {'as_of': as_of_date.isoformat()} if request.args.get('as_of') else {} %}
 
 {% if accounts %}
-<div class="table-wrap">
+<div class="page-toolbar">
+  <a class="btn btn-primary" href="{{ url_for('accounts.new') }}">Add account</a>
+  <a class="btn btn-plain" href="{{ url_for('activity.history') }}">Activity history</a>
+</div>
+
+<section class="card" aria-label="Active accounts">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Active accounts">
 <table class="data">
   <thead>
     <tr>
@@ -29,11 +41,17 @@
     <tr>
       <td>{{ account.institution_name }}</td>
       <th scope="row">
-        <a href="{{ url_for('accounts.detail', account_id=account.id) }}">{{ account.name }}</a>
-        <br><span class="meta">{{ account.account_type|capitalize }}{% if account.is_multicurrency %} · Multicurrency{% endif %}{% if account.reference %} · {{ account.reference }}{% endif %}</span>
+        <a href="{{ url_for('accounts.detail', account_id=account.id, **dated_params) }}">{{ account.name }}</a>
+        <div class="item-meta">
+          <span>{{ account.account_type|capitalize }}</span>
+          {% if account.is_multicurrency %}<span>Multicurrency</span>{% endif %}
+          {% if account.reference %}<span class="code-inline">{{ account.reference }}</span>{% endif %}
+        </div>
         {% if account.portfolio_share_percent != 100 or account.present_access_percent != 100 %}
-        <br><span class="meta">Share {{ account.portfolio_share_percent|trim_decimal }}%
-          · access now {{ account.present_access_percent|trim_decimal }}%</span>
+        <div class="item-meta">
+          <span>Share {{ account.portfolio_share_percent|trim_decimal }}%</span>
+          <span>access now {{ account.present_access_percent|trim_decimal }}%</span>
+        </div>
         {% endif %}
       </th>
       <td class="small">
@@ -41,21 +59,22 @@
       </td>
       <td class="num">
         {% if account.cash_settlement_account_name %}
-        <span class="meta">— activity cash settles in
-          <a href="{{ url_for('accounts.detail', account_id=account.cash_settlement_account_id) }}">{{ account.cash_settlement_account_name }}</a></span>
+        <span class="meta">Settles in
+          <a href="{{ url_for('accounts.detail', account_id=account.cash_settlement_account_id, **dated_params) }}">{{ account.cash_settlement_account_name }}</a></span>
         {% else %}
         {% for cash in account.cash %}
           {% if cash.amount is not none %}
-        {{ money({"amount": cash.amount, "currency": cash.currency_code}) }}
-        <span class="meta">
-          {%- if cash.status == "confirmed" %}· confirmed {{ cash.checkpoint.effective_date|display_date }}
-          {%- else %}· calculated{% endif -%}
-        </span>
+        <div>
+          {{ money({"amount": cash.amount, "currency": cash.currency_code}) }}
           {% if cash.amount < 0 %}{{ badge("warning", "Negative cash") }}{% endif %}
+          <span class="cell-sub">
+            {%- if cash.status == "confirmed" %}confirmed {{ cash.checkpoint.effective_date|display_date }}
+            {%- else %}calculated{% endif -%}
+          </span>
+        </div>
           {% else %}
         <span class="meta">— included in aggregate</span>
           {% endif %}
-          {% if not loop.last %}<br>{% endif %}
         {% endfor %}
         {% endif %}
       </td>
@@ -63,14 +82,18 @@
         {% set vs = account.value_summary %}
         {% if vs.included_reporting_amount is not none %}
         {{ money({"amount": vs.included_reporting_amount, "currency": reporting_currency}) }}
+          {% if vs.status == "partial" %}
+        <span class="cell-sub">{{ badge("missing", "Partial") }} {{ vs.reporting_valued_count }} of {{ vs.item_count }}</span>
+          {% elif vs.status == "stale" %}
+        <span class="cell-sub">{{ badge("stale", "Stale") }}</span>
+          {% endif %}
           {% if vs.gross_reporting_amount != vs.included_reporting_amount
                 or vs.accessible_reporting_amount != vs.included_reporting_amount %}
-        <br><span class="meta">gross
-          {{ money({"amount": vs.gross_reporting_amount, "currency": reporting_currency}) }}
-          · accessible now
-          {{ money({"amount": vs.accessible_reporting_amount, "currency": reporting_currency}) }}
-          {%- if vs.term_liquidity_reporting_amount %} · term liquidity
-          {{ money({"amount": vs.term_liquidity_reporting_amount, "currency": reporting_currency}) }}{% endif %}</span>
+        <span class="cell-sub">gross {{ money({"amount": vs.gross_reporting_amount, "currency": reporting_currency}) }}</span>
+        <span class="cell-sub">accessible now {{ money({"amount": vs.accessible_reporting_amount, "currency": reporting_currency}) }}</span>
+            {%- if vs.term_liquidity_reporting_amount %}
+        <span class="cell-sub">term liquidity {{ money({"amount": vs.term_liquidity_reporting_amount, "currency": reporting_currency}) }}</span>
+            {%- endif %}
           {% endif %}
         {% elif vs.status == "empty" %}
         <span class="meta">— nothing tracked</span>
@@ -78,26 +101,30 @@
         {{ money_missing("no reporting value yet") }}
         {% endif %}
       </td>
-      <td class="small">
-        <a href="{{ url_for('accounts.edit', account_id=account.id) }}">Edit</a>
-        {% if account.cash_tracking_mode == "separate_cash" and not account.cash_settlement_account_name %}
-        · <a href="{{ url_for('accounts.new_cash_confirmation', account_id=account.id) }}">Set cash balance</a>
-        {% endif %}
+      <td>
+        <span class="row-actions">
+          <a href="{{ url_for('accounts.edit', account_id=account.id) }}">Edit</a>
+          {% if account.cash_tracking_mode == "separate_cash" and not account.cash_settlement_account_name %}
+          <a href="{{ url_for('accounts.new_cash_confirmation', account_id=account.id) }}">Set cash balance</a>
+          {% endif %}
+        </span>
       </td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 </div>
+</section>
 {% else %}
 {% call empty_state(action_url=url_for('accounts.new'), action_label="Add account") %}<p>No active accounts yet.</p>{% endcall %}
 {% endif %}
 
-<section class="card" aria-labelledby="institution-totals-heading">
+{% if summary.reporting_totals_by_institution %}
+{% set institution_issues = summary.reporting_totals_by_institution|rejectattr('status', 'equalto', 'current')|list %}
+<section class="card split-breakdown" aria-labelledby="institution-totals-heading">
   <h2 id="institution-totals-heading">Value by institution</h2>
-  {% if summary.reporting_totals_by_institution %}
   {% if institution_chart %}
-  <div class="chart-box" data-chart="value-breakdown"
+  <div class="chart-box" data-chart="value-breakdown" hidden
        data-labels="{{ institution_chart.labels|tojson|forceescape }}"
        data-values="{{ institution_chart['values']|tojson|forceescape }}"
        data-percentages="{{ institution_chart.percentages|tojson|forceescape }}"
@@ -106,26 +133,25 @@
     <canvas aria-hidden="true"></canvas>
   </div>
   {% endif %}
-  <div class="table-wrap"><table class="data">
-    <thead><tr><th scope="col">Institution</th><th scope="col" class="num">Included in {{ summary.reporting_currency }}</th><th scope="col" class="num">Share of known included value</th><th scope="col">Data state</th></tr></thead>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="institution-totals-heading"><table class="data">
+    <thead><tr><th scope="col">Institution</th><th scope="col" class="num">Included in {{ summary.reporting_currency }}</th><th scope="col" class="num">{{ 'Share of known value' if summary.included_status == 'partial' else 'Share' }}</th>{% if institution_issues %}<th scope="col">Data state</th>{% endif %}</tr></thead>
     <tbody>{% for row in summary.reporting_totals_by_institution %}<tr>
       <th scope="row">{{ row.institution_name }}</th>
       <td class="num">{% if row.included_reporting_amount is not none %}{{ money({"amount": row.included_reporting_amount, "currency": summary.reporting_currency}) }}{% else %}{{ money_missing("incomplete") }}{% endif %}</td>
       <td class="num">{% if row.included_percentage is not none %}{{ row.included_percentage|percentage_amount(1) }}%{% else %}—{% endif %}</td>
-      <td>{% if row.status == "partial" %}{{ badge("missing", "Partial") }} {{ row.reporting_valued_count }} of {{ row.item_count }} sources
+      {% if institution_issues %}<td>{% if row.status == "partial" %}{{ badge("missing", "Partial") }} {{ row.reporting_valued_count }} of {{ row.item_count }} sources
           {% elif row.status == "missing" %}{{ badge("missing", "Missing") }} no reporting value
           {% elif row.status == "stale" %}{{ badge("stale", "Stale") }}
-          {% else %}Current{% endif %}</td>
+          {% endif %}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
-  <p class="meta">Included values use your account shares. Relationship minimums below use full eligible balances. Charts show only known reporting values; incomplete sources remain explicit in the table, never counted as zero.</p>
-  {% else %}<p>{{ money_missing("No eligible position or cash source as of this date.") }}</p>{% endif %}
 </section>
+{% endif %}
 
-<p><a href="{{ url_for('overview.show', as_of=as_of_date.isoformat(), ccy=reporting_currency) }}">← Back to Overview</a></p>
+{% if relationship_rows %}
 <section class="card" aria-labelledby="relationship-minimums-heading">
   <h2 id="relationship-minimums-heading">Relationship minimums</h2>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="relationship-minimums-heading">
   <table class="data">
     <thead>
       <tr>
@@ -147,8 +173,8 @@
         <td class="num">{{ money({"amount": row.snapshot.threshold_amount, "currency": row.snapshot.threshold_currency_code}) }}</td>
         <td class="num">{% if row.snapshot.buffer_amount is not none %}{{ money({"amount": row.snapshot.buffer_amount, "currency": row.snapshot.threshold_currency_code}) }}{% else %}{{ money_missing() }}{% endif %}</td>
           {% else %}
-        <td class="num">{{ money_missing() }}<br>
-          <span class="meta">known {{ money({"amount": row.snapshot.known_eligible_value_amount, "currency": row.snapshot.threshold_currency_code}) }}</span></td>
+        <td class="num">{{ money_missing() }}
+          <span class="cell-sub">known {{ money({"amount": row.snapshot.known_eligible_value_amount, "currency": row.snapshot.threshold_currency_code}) }}</span></td>
         <td class="num">{{ money({"amount": row.snapshot.threshold_amount, "currency": row.snapshot.threshold_currency_code}) }}</td>
         <td class="num">{{ money_missing() }}</td>
           {% endif %}
@@ -171,13 +197,20 @@
     </tbody>
   </table>
   </div>
-  <p class="meta">Commercial minimums use full tracked account values at each institution;
-     portfolio share and present access do not reduce them. Current minimum problems
-     also appear in Overview attention.</p>
 </section>
+{% endif %}
 
-<p class="form-actions">
-  <a class="btn" href="{{ url_for('accounts.new') }}">Add account</a>
-  <a class="btn btn-plain" href="{{ url_for('activity.history') }}">Activity history</a>
-</p>
+{% if accounts %}
+<details id="accounts-notes" class="page-notes">
+  <summary>Calculation notes</summary>
+  <p>The selected date and currency apply to this view only. Included values apply your account shares; charts show known reporting values and exclude incomplete sources.</p>
+  <p>Relationship minimums use full tracked account values at each institution; portfolio share and present access do not reduce them. Unmet minimums also appear in Overview attention.</p>
+</details>
+{% endif %}
+
+<nav class="analysis-links" aria-label="Related views">
+  <a href="{{ url_for('overview.show', as_of=as_of_date.isoformat(), ccy=reporting_currency) }}">← Overview</a>
+  <a href="{{ url_for('positions.holdings', as_of=as_of_date.isoformat()) }}">Holdings →</a>
+</nav>
+</div>
 {% endblock %}

@@ -208,10 +208,33 @@ def exercise(delegate, evidence):
                 wait("document.querySelector('#institutions-link')")
                 js("document.querySelector('#institutions-link').click()")
                 wait("document.querySelector('#institution-totals-heading') && document.querySelector('#relationship-minimums-heading')")
+                assert js("!document.querySelector('#accounts-notes').open")
+                assert js("document.querySelectorAll('.topbar .btn-primary').length === 0")
+                if not i:
+                    assert js("!document.querySelector('[aria-labelledby=institution-totals-heading]').innerText.includes('Current')")
+                    assert js("!document.querySelector('[aria-label=\"Active accounts\"]').innerText.includes('Partial')")
+                else:
+                    assert js("document.querySelector('[aria-label=\"Active accounts\"]').innerText.includes('Partial')")
+                # The institution deep link scrolls down. Capture the full header and finished chart.
+                js("window.scrollTo(0, 0)")
+                wait("Chart.getChart(document.querySelector('[data-chart=value-breakdown] canvas'))")
+                sleep(1.1)
                 capture(f"accounts-{i}")
+                js("document.querySelector('tbody th a[href*=\"/accounts/\"]').click()")
+                wait("document.querySelector('#value-heading') && document.querySelector('#account-value-breakdown')")
+                assert js("document.querySelector('#as_of').value === '2026-08-30'")
+                if not i:
+                    assert js("!document.querySelector('#account-value-breakdown').open")
+                else:
+                    assert js("document.querySelector('#account-value-breakdown').open")
+                    assert "Partial" in js("document.querySelector('[aria-labelledby=value-heading]').innerText")
+                capture(f"account-detail-{i}")
                 record(f"overview_navigation_{i}")
                 js("document.querySelector('.sidebar a[href$=\"/holdings\"]').click()")
                 wait("document.querySelector('#investments-heading')")
+                assert js("!document.querySelector('#holdings-notes').open")
+                assert js("document.querySelectorAll('.topbar .btn-primary').length === 0")
+                assert js("document.querySelector('.page-toolbar .btn-primary').innerText.trim() === 'Update values'")
                 table = js("document.querySelector('table').innerText")
                 (evidence / f"holdings-{i}.txt").write_text(table)
                 assert "Growth" in table and "Bridge" in table and "Equity" in table
@@ -219,12 +242,26 @@ def exercise(delegate, evidence):
                     assert "Missing" in table and "FX 1 Aug 2026" in table and "stale" in table.lower()
                 else:
                     assert "Missing" not in table
+                    assert "Status" not in table
                 capture(f"holdings-{i}")
                 record(f"holdings_{i}")
                 if not i:
                     first = prefix
                     navigate(prefix + "/holdings?as_of=2026-08-10", ".badge-missing")
-                    assert "10 Aug 2026" in js("document.body.innerText")
+                    assert js("document.querySelector('#as_of').value === '2026-08-10'")
+                    navigate(prefix + "/holdings?as_of=2026-07-01", "#as_of[value='2026-07-01']")
+                    assert js("document.querySelector('#as_of').value === '2026-07-01'")
+                js("document.querySelector('.sidebar a[href$=\"/instruments\"]').click()")
+                wait("document.querySelector('.catalogue-tabs')")
+                assert js("!document.querySelector('#instruments-notes').open")
+                assert js("document.querySelectorAll('.topbar .btn-primary').length === 0")
+                capture(f"instruments-{i}")
+                if not i:
+                    js("document.querySelector('tbody a[href*=classification]').focus()")
+                    key("\r", 36)
+                    wait("document.querySelector('#classification-guide')")
+                    assert js("!document.querySelector('#classification-guide').open")
+                    capture("classification")
                 native(lambda: delegate.choose_(None))
             second = prefix
             native(lambda: view.window().setContentSize_((440, 700)))
@@ -616,6 +653,30 @@ def exercise(delegate, evidence):
             assert js("!document.querySelector('#instrument_id').hidden && !document.querySelector('#instrument_id-list')")
             record("plain_select")
             native(lambda: view.window().setContentSize_((440, 700)))
+            for page, selector in (("holdings", "#holdings-notes"), ("accounts", "#accounts-notes"),
+                                   ("instruments", "#instruments-notes")):
+                navigate(first + "/" + page, selector)
+                assert js("document.documentElement.scrollWidth <= innerWidth"), page
+                if page == "accounts":
+                    assert js("document.querySelector('[data-chart=value-breakdown]').offsetHeight === 0")
+                    assert js("document.querySelector('.split-breakdown table').offsetHeight > 0")
+                capture(page + "-narrow")
+                if page == "accounts":
+                    js("document.querySelector('tbody th a').focus()")
+                    key("\r", 36)
+                    wait("document.querySelector('#account-value-breakdown')")
+                    assert js("document.documentElement.scrollWidth <= innerWidth")
+                    capture("account-detail-narrow")
+            js("document.querySelector('tbody a[href*=classification]').focus()")
+            key("\r", 36)
+            wait("document.querySelector('#classification-guide')")
+            assert js("document.documentElement.scrollWidth <= innerWidth")
+            capture("classification-narrow")
+            js("document.querySelector('#effective_date').value=''; document.querySelector('#save_classification').focus()")
+            key("\r", 36)
+            wait("document.querySelector('.error-summary a[href*=effective_date]')")
+            assert js("document.activeElement.id === 'effective_date'")
+            record("plain_classification_recovery")
             navigate(current + "/guide", "#database-guide-heading")
             assert js("document.body.innerText.includes('File → Choose Database')")
             assert js("document.documentElement.scrollWidth <= innerWidth")

@@ -304,7 +304,7 @@ def test_edit_round_trip_and_accessible_validation(
     assert saved.status_code == 302, saved.get_data(as_text=True)
     detail = client.get(saved.headers["Location"]).get_data(as_text=True)
     assert "<h1>Joint savings</h1>" in detail
-    assert "Ref TEST-ACCOUNT-002" in detail
+    assert 'Ref <span class="code-inline">TEST-ACCOUNT-002</span>' in detail
     assert 'href="/accounts/1/edit">Edit account</a>' in detail
 
     # Reference is shown separately on the list; it never replaces the name.
@@ -509,9 +509,10 @@ def test_detail_zero_share_is_a_real_zero(client: FlaskClient, app: Flask) -> No
     account_id = _overlay_records(app, share="0", access="1")
     body = client.get(f"/accounts/{account_id}").get_data(as_text=True)
     card = body.split('id="value-heading"', 1)[1].split("</section>", 1)[0]
-    included_row = card.split("Included in portfolio", 1)[1].split("</dd>", 1)[0]
-    assert "0.00" in included_row and "money-missing" not in included_row
+    headline = card.split('class="headline"', 1)[1].split("</div>", 1)[0]
+    assert "0.00" in headline and "money-missing" not in headline
     assert "1,000.00" in card  # excluded by share
+    assert 'id="account-value-breakdown" open' in card
 
 
 def test_detail_missing_value_stays_missing(client: FlaskClient, app: Flask) -> None:
