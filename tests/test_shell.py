@@ -1,10 +1,14 @@
 """Recovery-page and missing-value presentation regressions."""
 
+import pytest
 from flask import Flask, render_template_string
 from flask.testing import FlaskClient
 
 
-def test_500_renders_inside_shell(app: Flask, client: FlaskClient) -> None:
+@pytest.mark.parametrize("mac", [True, False])
+def test_500_renders_inside_shell(app: Flask, client: FlaskClient, mac: bool) -> None:
+    app.config["MAC_APP"] = mac
+
     @app.get("/boom")
     def boom() -> None:
         raise RuntimeError("test failure")
@@ -13,6 +17,8 @@ def test_500_renders_inside_shell(app: Flask, client: FlaskClient) -> None:
     response = client.get("/boom")
     body = response.get_data(as_text=True)
     assert response.status_code == 500
+    assert ("File → Show Data Folder" in body) == mac
+    assert ("instance/" in body) != mac
     assert "Something went wrong" in body
     assert 'class="sidebar"' in body
 

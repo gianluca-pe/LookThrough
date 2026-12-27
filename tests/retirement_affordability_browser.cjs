@@ -64,7 +64,7 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
  fs.writeFileSync('/tmp/lt-affordability-narrow.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:true})).data,'base64'));
  // Save the reviewed projection using keyboard, then verify the separate report.
- await evaluate("document.querySelector('button[name=save_plan]').focus()");await key('Enter');await delay(900);
+ assert.equal(await evaluate("document.getElementById('save_plan').focus(); document.activeElement.id"), 'save_plan');await key('Enter');await delay(900);
  assert.match(await evaluate('document.body.innerText'),/Plan saved/);
  await navigate(reportUrl);
  assert.match(await evaluate('document.body.innerText'),/Chart data/);

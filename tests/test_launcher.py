@@ -34,3 +34,10 @@ def test_launcher_ignores_stale_console_script_after_move(tmp_path):
     assert invocation["args"] == [
         "--call", "--host=127.0.0.1", "--port=5001", "app:create_app",
     ]
+
+
+def test_missing_environment_points_to_source_instructions(tmp_path):
+    script = shutil.copy(Path(__file__).parents[1] / "run.sh", tmp_path)
+    result = subprocess.run(["/bin/sh", script], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "DEVELOPMENT.md" in result.stderr

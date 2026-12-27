@@ -135,7 +135,7 @@ def test_revision_noop_large_change_and_stale_review_are_atomic(app):
         fx.save_set(revised,source="manual",note="Correction",expected_state=first_id,replace=True,acknowledge=True)
         assert fx.set_rates(db.session.get(FxReferenceSet,first_id))["USD"] == "1.2"
         assert resolve_fx("EUR","USD",DAY,stale_days=7).rate == Decimal("2")
-        with pytest.raises(fx.FxReferenceError,match="another tab"):
+        with pytest.raises(fx.FxReferenceError,match="Saved rates changed"):
             fx.save_set(data,source="manual",note="Old review",expected_state=first_id,replace=True,acknowledge=True)
 
 

@@ -1,9 +1,39 @@
 # LookThrough 1.0.0-beta.2
 
-Beta release dated 19 September 2026 for local, single-user portfolio monitoring
-and retirement planning.
+## Current Mac beta
 
-## Included
+See [the build number](app/version.py) and [Mac setup and recovery](README.md#start-on-mac).
+Changes since the September source release include the self-contained Mac app,
+verified SQLite and ZIP imports, rotating automatic backups and an optional
+additional backup folder. Overview now includes a rebalancing preview. Retirement
+includes Funding & buckets and saved Monte Carlo analyses. New simulations
+default to Adaptive lifestyle.
+
+The current schema is `f2b47d39ac61`. JSON exports use format 12 and restore
+accepts formats 1–12. The chooser reviews older databases before upgrade.
+The Mac build is ad hoc signed for local use. Distribution signing,
+notarization and clean-machine installation remain unverified.
+
+### Build 13 verification · 27 December 2026
+
+Mac help now points to the native File menu and local data folder. Browser
+setup lives in [Development](DEVELOPMENT.md#run-the-browser-version-from-source).
+The affordability browser check now focuses the rendered save control and
+verifies keyboard focus before submission.
+
+On macOS with disposable data, 898 regression tests, 17 compatibility probes,
+13 browser scenarios and four launcher cases passed. The packaged app passed
+the Build 12 replacement check, browser comparisons, printing and recovery
+checks. All four backup benchmark cases verified. The two Monte Carlo benchmarks
+returned identical outcome counts and all ten saved slots survived the restore
+check. Native file panels used test responses. FX tests used synthetic rates.
+
+## Historical source release · 19 September 2026
+
+The following versions, launcher details and test counts describe the
+September source release only.
+
+### Included
 
 Manual portfolio records; dated values and FX; cash confirmations and auditable
 activity/reversals; consolidated holdings/allocation; bucket reserve assessment;
@@ -14,7 +44,7 @@ The baseline includes exact financial storage, concurrent-write and backup-snaps
 safeguards, local Host validation, a quiet Waitress launcher and valid editable
 Monte Carlo allocation defaults. Schema head is `e8f2a6b0c4d7`; backup format is 11.
 
-## Source distribution
+### Source distribution
 
 The source distribution includes application code, the complete migration chain,
 current documentation and synthetic test fixtures. Private databases, backups,
@@ -24,7 +54,7 @@ LookThrough uses the BSD 3-Clause license with attribution to "LookThrough
 contributors". Bundled dependency licenses remain separate. Release archives must
 include LICENSE and THIRD-PARTY-NOTICES.md.
 
-## Documentation maintenance
+### Documentation maintenance
 
 Comments and docstrings describe current behavior without external design-document
 citations or development anecdotes. Setup prerequisites, quantity-entry fallback,
@@ -38,7 +68,7 @@ template/CSS/JavaScript comparisons confirmed no executable or presentation chan
 JavaScript syntax, local documentation links and diff whitespace checks passed.
 Browser interaction checks were not repeated for these documentation-only edits.
 
-## Launcher correction
+### Launcher correction
 
 The launcher starts Waitress with `.venv/bin/python -m waitress`. This avoids a
 startup failure when the generated `waitress-serve` script retains an obsolete
@@ -51,7 +81,7 @@ application copy also passed actual launcher startup from another working direct
 with spaces in its path, health/chooser/static requests, Host rejection and clean
 interrupt shutdown. Dependency consistency and shell syntax checks passed.
 
-## Verification
+### Verification
 
 Verification on 19 September 2026 used an independent fresh virtual environment,
 with exact dependency versions matching requirements-verified.txt and imports
@@ -76,7 +106,7 @@ another working directory, loopback binding, health/chooser/static files, CSRF a
 Host rejection, database creation/redirect, quiet request/migration logging, preserved
 server warnings/application errors, no browser tracebacks and clean Control-C shutdown.
 
-## Limits
+### Limits
 
 - Verified runtime: macOS, Python 3.14.7 and requirements-verified.txt. Python 3.12+
   is declared; additional platforms/versions need separate verification.

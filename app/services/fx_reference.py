@@ -223,7 +223,7 @@ def save_set(data: ReferenceData, *, source: str, note: str, expected_state: int
     # The FX review shows one form-level error instead of a field-specific error.
     with ledger_write(lambda _field, message: FxReferenceError(message), "rates"):
         if state_id() != expected_state or (expected_digest is not None and state_digest() != expected_digest):
-            raise FxReferenceError("Saved rates changed in another tab. Review the current rates before saving again.")
+            raise FxReferenceError("Saved rates changed since you opened this page. Review the current rates before saving again.")
         # A portfolio edit can introduce a required currency after preview.
         if portfolio is not None:
             missing = missing_required(data.rates, portfolio, as_of or data.effective_date)

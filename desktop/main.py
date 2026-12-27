@@ -216,7 +216,7 @@ class Desktop(NSObject):
         panel = Mac.NSAlert.alloc().init()
         panel.setMessageText_("Copy this database into LookThrough?")
         panel.setInformativeText_(
-            f"{source}\n\nQuit the source app or server first. Keep the original for rollback. "
+            f"{source}\n\nClose any other app using the source database first. Keep the original for rollback. "
             "LookThrough verifies both a working copy and a separate recovery copy. "
             "After import, edit only the new working copy.\n\nNew database name without extension")
         field = Mac.NSTextField.alloc().initWithFrame_(Mac.NSMakeRect(0, 0, 320, 26))

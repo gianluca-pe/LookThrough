@@ -380,3 +380,20 @@ def test_chooser_displays_release_and_build_without_scripts(launcher):
     page = launcher.test_client().get("/").get_data(as_text=True)
     assert f'id="app-version">{RELEASE} · Build {BUILD}</span>' in page
     assert "On this computer" in page
+
+
+@pytest.mark.parametrize('mac', [True, False])
+def test_database_help_matches_platform(tmp_path, mac):
+    seed(tmp_path, 'Practice.sqlite3')
+    client = create_app({'TESTING': True, 'MAC_APP': mac,
+                         'LOCAL_DATABASE_DIRECTORY': str(tmp_path)}).test_client()
+    chooser = client.get('/').get_data(as_text=True)
+    assert ('File → Import Database' in chooser) == mac
+    assert 'browser server' not in chooser
+    prefix = choose(client, 'Practice.sqlite3').location.rstrip('/')
+    guide = client.get(prefix + '/guide').get_data(as_text=True)
+    assert ('File → Choose Database' in guide) == mac
+    assert ('This tab' in guide) != mac
+    settings = client.get(prefix + '/settings').get_data(as_text=True)
+    assert 'Practice.sqlite3' in settings
+    assert 'This tab' not in settings

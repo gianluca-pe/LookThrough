@@ -3,7 +3,16 @@
 {% block heading %}Guide{% endblock %}
 {% block content %}
 <p class="lede">Start with what you are trying to do. LookThrough keeps the underlying structure visible only where it helps.</p>
-{% if dataset_filename %}<section class="card" aria-labelledby="database-guide-heading"><h2 id="database-guide-heading">Choose where you work</h2><p>This tab uses <strong>{{ dataset_filename }}</strong>. <a href="{{ database_chooser_url }}">Change database</a> opens the chooser, where you can open another dataset or create an empty one. Other tabs keep their own selection; records are never copied between databases.</p><p class="meta">Export and restore in Settings &amp; backup apply to this tab’s database. After restarting LookThrough, choose a database again before continuing.</p></section>{% endif %}
+{% if dataset_filename %}
+<section class="card" aria-labelledby="database-guide-heading">
+  <h2 id="database-guide-heading">Choose where you work</h2>
+  <p>{% if config.MAC_APP %}This window{% else %}This tab{% endif %} uses <strong>{{ dataset_filename }}</strong>.
+    <a href="{{ database_chooser_url }}">Change database</a> to open another portfolio or create an empty database.
+    {% if config.MAC_APP %}You can also use File → Choose Database (⌘O). To bring in a closed SQLite database or a LookThrough backup ZIP, choose File → Import Database… (⌘I).
+    {% else %}Other tabs keep their own selection.{% endif %}</p>
+  <p class="meta">Export and restore in Settings &amp; backup apply only to the selected database. Choose a database again after restarting LookThrough.</p>
+</section>
+{% endif %}
 
 <section class="card" aria-labelledby="common-tasks-heading">
   <h2 id="common-tasks-heading">Common tasks</h2>

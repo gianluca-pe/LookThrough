@@ -4,7 +4,9 @@
 
 Python, Flask, server-rendered Jinja and SQLite. SQLAlchemy 2.x manages source
 records; Alembic/Flask-Migrate manages schema upgrades. Waitress serves the app on
-127.0.0.1:5001. Progressive JavaScript improves interactions; Chart.js is bundled
+IPv4 loopback. The Mac app uses a system-assigned port and a private WKWebView
+session. The optional browser launcher uses port 5001. Progressive JavaScript
+improves interactions. Chart.js is bundled
 locally. There is no separate frontend build or required network call during use.
 
 The stack is the starting point, not a permanent veto on future design. Propose a
@@ -32,11 +34,53 @@ Keep related source writes atomic. Reversals preserve posted history. Database
 upgrade and restore validate staged copies before publication. Do not open the
 user's database as part of test setup or a routine schema check.
 
+## Run the browser version from source
+
+The [Mac beta](#mac-beta) bundles its runtime. For browser development or
+comparison, use Python 3.12+ (verified here with 3.14.11 on macOS).
+From this folder:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -c requirements-verified.txt
+./run.sh
+```
+
+`requirements.txt` expresses supported dependency ranges. The constraints file
+pins the versions used for this release, including test dependencies. Recreate the
+virtual environment after moving the project; do not copy someone else's .venv.
+If `./run.sh` reports a missing or broken virtual environment (for example after
+a system Python upgrade), it prints the commands to set up or recreate it.
+The launcher runs Waitress through `.venv/bin/python -m waitress`, avoiding an
+obsolete interpreter path in a generated `waitress-serve` script.
+
+Open **http://127.0.0.1:5001/**. Waitress listens only on IPv4 loopback; localhost
+also works. Other Host values are rejected. Normal output is a startup line;
+errors and warnings remain visible. Press Control-C to stop.
+
+On macOS, double-click **LookThrough.command** to start the server and open the
+chooser in your default browser. Keep its Terminal window open. You can make a
+Finder alias to this launcher. The shell launchers need executable permission if
+an archive or web download removes it (`chmod +x run.sh LookThrough.command`).
+Only one installation should listen on port 5001: the Finder launcher reuses an
+already running server at that address. Stop another installation before testing
+or switching to this one.
+The Finder launcher allows up to 60 seconds for startup and prints progress every
+ten seconds. Its local health checks ignore curl configuration and proxy settings.
+If startup fails, it preserves the server output and reports an exit status or the
+last readiness-check error. Run `./run.sh` from the project folder to diagnose
+startup without the Finder launcher's time limit.
+
+The browser chooser reads the project’s `instance/` directory. Each tab keeps
+its selection until the server restarts. To move to the Mac app, export JSON
+for safekeeping, stop the server with Control-C, then import the closed SQLite
+file from `instance/` using **File → Import Database…** in the app. Keep the
+original as a fallback. The two locations are independent.
+
 ## Install and verify
 
-Use the README setup commands with `requirements-verified.txt` for the pinned
-baseline. Python 3.14.7/macOS is verified; broader support needs its own checks.
-The repository is self-contained; no globally installed application package is required.
+Use either the browser environment above or the [Mac environment](#mac-beta).
+Stop the browser server before the packaged comparison.
 
 ```sh
 .venv/bin/python -m pip check
@@ -70,7 +114,7 @@ Chrome profiles and synthetic SQLite files, and save synthetic screenshots under
 /tmp. Run the fixture and its browser check in separate terminals, then stop the
 fixture with Control-C. Do not run checks sharing a debug port simultaneously.
 
-Finder-launcher E2E verification:
+To verify the optional `LookThrough.command` browser launcher, run
 
 ```sh
 .venv/bin/python tests/launcher_e2e.py
@@ -146,11 +190,21 @@ Both use the same 1,000 paired market paths. The regression in
 `tests/test_retirement_monte_carlo.py` also checks the individual Core and Flexible
 payments on paths 3 and 4, where a rounding residual previously triggered a shortfall.
 
-Other fixture/check pairs cover affordability, scenarios, funding, FX, ledger and
-backup safety, and decimal upgrades. Read each script's first lines for its port
-and fixture. Browser fixtures may use Flask's development server; normal user
-launch uses Waitress. Release verification must also exercise Waitress streaming
-and the actual shell launcher.
+For each pair below run `.venv/bin/python tests/<fixture>` and then
+`node tests/<check>` in separate terminals. Start a fresh fixture for each
+check. Substitute the path printed at startup for each placeholder.
+
+| Fixture | Check |
+| --- | --- |
+| `retirement_demo.py --state funded --port 5187` | `retirement_affordability_browser.cjs` |
+| `retirement_demo.py --state funded --port 5187` | `retirement_scenarios_browser.cjs` |
+| `decimal_storage_demo.py` | `decimal_storage_browser.cjs` |
+| `backup_safety_demo.py` | `backup_safety_browser.cjs <BACKUP_REVIEW_DIRECTORY>` |
+| `fx_demo.py` | `fx_browser.cjs` |
+| `ledger_safety_demo.py` | `ledger_safety_browser.cjs <LEDGER_REVIEW_DATABASE>` |
+
+The [Mac acceptance check](#mac-beta) also exercises Waitress and compares
+the bundle with a disposable browser launch using `run.sh`.
 
 The Flexible-target workflow has a self-contained synthetic browser check:
 
@@ -265,7 +319,9 @@ under a new name. Check interactive panels separately.
 The test prints temporary artifact directories for the logs, JSON checks,
 screenshots, CSV, backup, report PDF and synthetic files. It supplies file
 URLs in place of interacting with the native panels and prints to PDF.
-The plain-select check disables page JavaScript. The reduced-motion check
+With page JavaScript disabled, the test checks native selects, follows the
+Guide link by keyboard at narrow width and requests a backup check. See
+`plain_mac_help` in checks.json. The reduced-motion check
 uses Chrome emulation. For the Monte Carlo comparison use the reference
 fixture's USD 100 goal and USD 33,037.16 annual Flexible input. The sample
 splits the same capital across more sources and different spending buckets,
@@ -306,7 +362,7 @@ Latest's checksum before a real price update. Check
 and `zip_recovery` in checks.json, plus backup-repair.png. The recovered
 archive is imported under a new name and its database digest checked.
 
-Mac build 8 acceptance pauses a real snapshot during folder selection and
+The Mac acceptance test pauses a real snapshot during folder selection and
 checks that the native window and Settings respond. See background-check.png
 and the background_configuration and plain_backup_check entries in checks.json.
 A second pause holds an existing snapshot while another dated price is

@@ -20,8 +20,8 @@ Then run ./run.sh again.
 EOF
     else
         cat >&2 <<'EOF'
-No virtual environment found. Set it up from this folder (see README.md,
-"Install and run"):
+No virtual environment found. Set it up from this folder (see DEVELOPMENT.md,
+"Run the browser version from source"):
 
     python3 -m venv .venv
     .venv/bin/python -m pip install -r requirements.txt -c requirements-verified.txt

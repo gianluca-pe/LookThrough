@@ -1,6 +1,6 @@
 # Current behavior and calculation reference
 
-This describes the v1.0.0-beta.2 baseline. It is a reference for understanding and
+This describes the [current LookThrough build](app/version.py). It is a reference for understanding and
 changing the application, not a permanent product specification. New features can
 revise these choices with clear behavior, data migration and verification.
 
@@ -130,6 +130,34 @@ cross-bucket applications; the sequential waterfall determines total coverage,
 Growth reliance and shortfalls. Show uncapped surpluses/gaps and distinct unused
 reserves. Percentage charts use the same positive eligible starting capital as the
 reserve service, including Growth. Unknown/zero denominators withhold percentages.
+
+### Rebalancing preview
+
+Overview → Asset allocation → Simulate rebalancing opens a read-only
+what-if form for the displayed portfolio date and reporting currency.
+It accepts one source and up to three distinct destinations. The source
+is either fresh money or an existing holding or cash balance. The total
+of destination amounts is the contribution or amount moved. Keeping
+proceeds in cash requires a separate cash destination. Transfers use
+included reporting values, capped at the source's accessible amount.
+Each destination applies its account's current access fraction to the
+increment. Existing investments keep their recorded role weights and bucket.
+One hypothetical investment may take a single role and bucket and borrow
+an existing account, institution and valuation currency.
+
+A locked deposit links to a preview at maturity. This changes the as-of
+date for the entire portfolio, uses available dated values and never adds
+projected interest. Missing terms keep a deposit locked. A deposit cannot
+be a purchase destination. Missing values, unclassified amounts or
+nonpositive totals prevent a comparison. Stale values remain flagged.
+A changed portfolio basis requires a fresh form. No quantity, trade,
+settlement, price, FX rate or fee is inferred. The result models exposure
+changes, without testing order execution or account transfer permissions.
+
+The after view uses the same allocation, target, institution, currency and
+reserve calculations as the live pages. Incomplete funding data withholds
+the reserve comparison. Simulations expire with the page and do not change
+the ledger, saved snapshots, retirement assumptions or Monte Carlo inputs.
 
 ## Deterministic retirement
 
@@ -382,16 +410,14 @@ the original intact.
 
 ## Local boundary
 
-Waitress binds only to 127.0.0.1; Host validation accepts localhost/127.0.0.1 with a
-valid port before database discovery or access. CSRF applies to writes. There is no
-multi-user authentication, public server, background worker, telemetry or cloud sync.
-Do not infer that local safety checks make the app suitable for external hosting.
-The shell launcher invokes Waitress as a module using the repository-local virtual
-environment's Python, so a stale console-script interpreter path does not block startup.
-The Finder launcher waits up to 60 seconds, with progress messages, and probes
-loopback directly regardless of curl configuration or proxy environment variables.
-Early exits report the server status; timeout reports the readiness-check error
-and stops the attempted server. Direct `./run.sh` startup has no readiness timeout.
+Waitress listens on IPv4 loopback. Host validation runs before database
+discovery or access. Writes require CSRF protection. LookThrough is a local
+single-user app without telemetry or multi-user authentication. The manual FX
+download sends no portfolio information. macOS or another sync provider can
+upload backup ZIPs if you select a synced folder.
+
+See [browser setup](DEVELOPMENT.md#run-the-browser-version-from-source) for
+the optional source launcher and its separate data directory.
 
 ## Mac beta
 
@@ -401,7 +427,7 @@ for its short version and the build number for its build identifier. Both
 source and packaged Mac launches use that same build number for automatic
 backups. A changed marker, including an older source-launch marker, triggers
 the existing pre-update copy on opening. Reopening the same build preserves
-that copy. No schema, backup format or calculation versions change.
+that copy. Build numbers are independent of schema, backup and calculation versions.
 
 The Mac app runs the same chooser and portfolio services in a private
 WKWebView session. Waitress binds to a macOS-assigned port on 127.0.0.1.
@@ -413,11 +439,11 @@ Host validation, dataset links and CSRF checks remain in force.
 Closing the main window or quitting stops the listener. Startup failures
 offer retry or quit. One process holds a lock on the data directory.
 
-The app starts empty in `~/Library/Application Support/LookThrough/`.
+The app stores its working databases in `~/Library/Application Support/LookThrough/`.
 The chooser, per-file Flask apps, restore staging, upgrade copies and
 temporary migrations use this tree. No preview or browser files are
 discovered automatically. The native import command copies a selected
-SQLite file from a stopped installation. It checks source identity and
+closed SQLite file or restores a verified LookThrough backup ZIP. It checks source identity and
 content before and after copying, rejects pending SQLite journals and
 validates the staged database through the chooser. It compares SHA-256
 digests of the source, working copy and independent recovery copy.
@@ -426,11 +452,7 @@ working file without overwriting any existing name. Interrupted imports
 may leave temporary files or an extra recovery copy. Older supported
 versions still require explicit upgrade. See the README for rollback.
 
-Only verification mode creates sample files in a temporary directory.
-The original browser launchers, schema, backup format, calculations and
-manual public FX behavior are unchanged.
-
-### Automatic Mac backups (build 3)
+### Automatic Mac backups
 
 On first opening a database and after POST requests, the Mac app checks
 for changes. Settings also checks for pending work. A changed SQLite
@@ -448,7 +470,7 @@ and on future opens. A failed copy warns the user and leaves committed
 edits intact. Recovery verifies the ZIP contents and follows the existing
 SQLite import process, including its independent recovery copy.
 
-### Mac navigation and backup checks (build 6)
+### Mac navigation and backup checks
 
 Title-bar arrows follow the main window's WebKit history. WebKit requests
 to resubmit form data are cancelled. Opening Settings rechecks the latest
@@ -458,35 +480,7 @@ copy. Reconnect a missing folder and reopen Settings to retry. The displayed
 verification time covers the file in the selected folder. Cloud upload
 completion remains a separate Finder status.
 
-### Rebalancing preview
-
-Overview → Asset allocation → Simulate rebalancing opens a read-only
-what-if form for the displayed portfolio date and reporting currency.
-It accepts one source and up to three distinct destinations. The source
-is either fresh money or an existing holding or cash balance. The total
-of destination amounts is the contribution or amount moved. Keeping
-proceeds in cash requires a separate cash destination. Transfers use
-included reporting values, capped at the source's accessible amount.
-Each destination applies its account's current access fraction to the
-increment. Existing investments keep their recorded role weights and bucket.
-One hypothetical investment may take a single role and bucket and borrow
-an existing account, institution and valuation currency.
-
-A locked deposit links to a preview at maturity. This changes the as-of
-date for the entire portfolio, uses available dated values and never adds
-projected interest. Missing terms keep a deposit locked. A deposit cannot
-be a purchase destination. Missing values, unclassified amounts or
-nonpositive totals prevent a comparison. Stale values remain flagged.
-A changed portfolio basis requires a fresh form. No quantity, trade,
-settlement, price, FX rate or fee is inferred. The result models exposure
-changes, without testing order execution or account transfer permissions.
-
-The after view uses the same allocation, target, institution, currency and
-reserve calculations as the live pages. Incomplete funding data withholds
-the reserve comparison. Simulations expire with the page and do not change
-the ledger, saved snapshots, retirement assumptions or Monte Carlo inputs.
-
-### Repairing local backups (Mac build 7)
+### Repairing local backups
 
 If the Latest ZIP fails archive, metadata or checksum validation, LookThrough
 creates and validates a fresh SQLite snapshot from the current database.
@@ -501,7 +495,7 @@ build change may refill the slot. The app never labels a current snapshot
 as a recovered historical version. Damaged files stay outside the four
 active slots, count toward local backup storage and are never auto-deleted.
 
-### Background Mac backups (build 8)
+### Background Mac backups
 
 One worker processes local snapshots, additional copies, folder changes and
 Settings checks in order. The opening check still completes before the first

@@ -365,7 +365,7 @@ def _save_page(context, portfolio, token, *, prepared=None):
         if not 1 <= (slot or 0) <= 10:
             form.slot.errors = ['Select one of the ten slots.']
         elif form.previous.data and (not current or form.previous.data != current.id):
-            abort(409, 'This slot changed in another tab. Choose a slot again.')
+            abort(409, 'This slot changed since you opened this page. Choose a slot again.')
         elif current and (not form.replace.data or form.previous.data != current.id):
             form.replace.errors = ['Review and confirm the replacement before saving.']
             form.previous.data = current.id

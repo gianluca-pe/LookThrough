@@ -79,7 +79,7 @@
 
 <section class="card" aria-labelledby="privacy-heading">
   <h2 id="privacy-heading">Local data</h2>
-  {% if dataset_filename %}<p>This tab is using <strong>{{ dataset_filename }}</strong>. Export and restore apply to this database only.</p><p class="database-filename">{{ dataset_path }}</p><p><a href="{{ database_chooser_url }}">Change database or create a new one</a></p>{% endif %}
+  {% if dataset_filename %}<p>Current database <strong>{{ dataset_filename }}</strong>. Export and restore apply to this database only.</p><p class="database-filename">{{ dataset_path }}</p><p><a href="{{ database_chooser_url }}">Change database or create a new one</a></p>{% endif %}
   <p>LookThrough runs on this computer and binds to localhost. These export and restore actions do not upload portfolio data or call a remote service.</p>
 </section>
 {% endblock %}

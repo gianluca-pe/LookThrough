@@ -152,7 +152,7 @@ def manual():
         if form.effective_date.data > _today():
             form.effective_date.errors.append("Choose today or an earlier reference date.")
         if form.state.data != str(state_id()):
-            form.source_note.errors.append("Saved rates changed in another tab. Reload this page before entering a correction.")
+            form.source_note.errors.append("Saved rates changed since you opened this page. Reload this page before entering a correction.")
         target = latest_set(form.effective_date.data)
         same_day = target is not None and target.effective_date == form.effective_date.data
         rates = set_rates(target) if same_day else {"EUR": "1"}
