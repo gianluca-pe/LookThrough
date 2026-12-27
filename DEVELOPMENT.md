@@ -333,3 +333,41 @@ the write reservation. For browser verification, start
 `node tests/ledger_safety_browser.cjs <printed-database-path>` in a second
 terminal. Inspect `/tmp/lt-opening-busy-nojs.png` for the narrow keyboard
 flow while another SQLite connection holds the writer.
+
+### Mac startup, edit and backup benchmark
+
+Build the current Mac app first. From the worktree root run the following
+on an otherwise idle Mac. The script accepts no database path. It generates
+all data locally and removes the temporary databases and ZIPs on exit.
+
+```sh
+report=$(mktemp /tmp/lt-mac-benchmark.XXXXXX)
+.venv/bin/python -u tests/mac_backup_benchmark.py > "$report"
+cat "$report"
+```
+
+Expect four JSON lines with `verified` true. They cover the four-holding
+sample, one and ten saved copies of the same 43-year Monte Carlo comparison,
+and a separate 204-holding sample with 100,004 prices. Timings use
+milliseconds and sizes use bytes. Compare runs on the same machine.
+
+- `launch_to_health_ms` measures the packaged executable until its local
+  server responds under a temporary HOME. The test stops this process at
+  the chooser. All subsequent timings exercise the matching checkout's
+  desktop server with real HTTP requests, session cookies and CSRF checks.
+- `first_overview_ms` and `reopen_overview_ms` run from choosing the portfolio
+  through receipt of Overview HTML. They include the opening backup check.
+  Chooser retrieval is timed separately. WebKit painting is outside the test.
+- Each update saves one price. The first uses only local backups. The next
+  three supply `same_day_median_ms` with an additional same-disk copy.
+  The last two advance the simulated backup clock to rotate older copies.
+  `post_ms` ends at the redirect. `through_page_ms` includes the follow-up
+  HTML. The background worker overlaps the page request, so the timings
+  should not be added together.
+- `shutdown_ms` measures server and worker shutdown after three rapid saves
+  without waiting between them. The test verifies all nine prices, all
+  four ZIPs, preservation of the pre-update copy, mirror equality and a
+  match between Latest and an independent SQLite snapshot after shutdown.
+- `total_bytes` includes the live database, four local ZIPs and the extra
+  ZIP. It excludes temporary files, manual exports, recovery copies and
+  filesystem overhead. The mirror test does not measure cloud sync.
