@@ -174,11 +174,18 @@ def exercise(delegate, evidence):
                 js("document.querySelector('#return-overview').click()")
                 wait("document.querySelector('.headline')")
                 assert str(js("document.querySelector('.headline').innerText")) == str(total)
+                expected = "total-heading," + ("attention-heading," if i else "") + "role-allocation-heading,currency-totals-heading"
                 assert js("""[...document.querySelectorAll('main [id$="-heading"]')].map(e=>e.id)
-                    .filter(id=>['total-heading','attention-heading','role-allocation-heading','currency-totals-heading','funding-heading','bucket-allocation-heading','institution-totals-heading'].includes(id)).join(',')""") == "total-heading,attention-heading,role-allocation-heading,currency-totals-heading"
-                assert js("!document.querySelector('#attention-heading').open")
-                if i:
-                    js("document.querySelector('#attention-heading summary').click()")
+                    .filter(id=>['total-heading','attention-heading','role-allocation-heading','currency-totals-heading','funding-heading','bucket-allocation-heading','institution-totals-heading'].includes(id)).join(',')""") == expected
+                assert js("!document.querySelector('#overview-notes').open")
+                assert js("document.querySelectorAll('.topbar .btn-primary').length === 0")
+                if not i:
+                    assert js("!document.querySelector('#value-breakdown').open")
+                    assert js("!document.querySelector('[aria-labelledby=currency-totals-heading]').innerText.includes('Current')")
+                else:
+                    assert js("!document.querySelector('#attention-heading').open")
+                    js("document.querySelector('#attention-heading summary').focus()")
+                    key("\r", 36)
                     wait("document.querySelector('#attention-heading[open] .attention-list')")
                     capture("attention")
                 js("document.querySelector('#funding-link').click()")

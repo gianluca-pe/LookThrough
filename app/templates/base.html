@@ -50,11 +50,11 @@
     </nav>
   </details>
   <span class="spacer"></span>
-  {# The primary activity action stays visible throughout the app. #}
+  {% set activity_style = "btn" if request.endpoint == "overview.show" else "btn btn-primary" %}
   {% if add_activity_endpoint %}
-  <a class="btn btn-primary" href="{{ url_for(add_activity_endpoint) }}">+ Add activity</a>
+  <a class="{{ activity_style }}" href="{{ url_for(add_activity_endpoint) }}">+ Add activity</a>
   {% else %}
-  <span class="btn btn-primary" aria-disabled="true" title="Available once activity recording exists">+ Add activity</span>
+  <span class="{{ activity_style }}" aria-disabled="true" title="Available once activity recording exists">+ Add activity</span>
   {% endif %}
 </header>
 

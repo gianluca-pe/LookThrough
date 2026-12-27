@@ -59,10 +59,10 @@ Stale{% for source in stale_sources %} {{ "price" if source == "price" else "sta
 <div class="table-wrap">
 <table class="data subtotals">
   <tbody>
-    {{ subtotal_row("Investments (gross)", "positions", summary.investment_reporting_amount,
+    {{ subtotal_row("Investments (gross)", "position" if summary.position_count == 1 else "positions", summary.investment_reporting_amount,
                     summary.reporting_currency, summary.investment_status,
                     summary.position_count, summary.reporting_valued_count) }}
-    {{ subtotal_row("Cash (gross)", "cash balances", summary.cash_reporting_amount,
+    {{ subtotal_row("Cash (gross)", "cash balance" if summary.cash_balance_count == 1 else "cash balances", summary.cash_reporting_amount,
                     summary.reporting_currency, summary.cash_status,
                     summary.cash_balance_count, summary.cash_reporting_valued_count) }}
   </tbody>

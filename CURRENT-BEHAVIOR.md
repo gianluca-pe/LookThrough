@@ -103,11 +103,19 @@ Asset allocation card and Settings’ Portfolio settings section; both links ret
 the selected database. Target comparisons and chart bands are withheld when
 included values are missing or unclassified.
 
-Overview orders included value, collapsed Attention, asset allocation and
-source currency. The disclosure shows counts for missing and stale data,
+Overview orders included value, optional Attention, asset allocation and
+source currency. The position and cash counts expand the gross breakdown.
+It opens by default for partial, missing or stale totals and for nonzero
+share exclusions, restrictions or term liquidity. Attention is omitted
+when there are no actionable items. Otherwise it starts collapsed and
+shows counts for missing and stale data,
 classification, deposits, accounts and retirement as applicable. Opening
 it exposes the existing corrective actions. The shared spending inputs
 provide retirement alerts without running the reserve waterfall here.
+The currency table shows a status column only for exceptions. Calculation
+notes explain the denominators and the distinction between valuation
+currency and underlying exposure. Unclassified amounts and unavailable target
+comparisons remain visible alongside allocation.
 
 Accounts shows Value by institution between the account list and
 relationship minimums. Percentages use the known included total and

@@ -143,7 +143,7 @@ def test_overview_shows_exact_target_gaps_when_complete(
     # A zero-value role still shows because its within-range result is real.
     income_row = body.split(">Income<", 1)[1].split("</tr>", 1)[0]
     assert "Within range" in income_row
-    assert "not advice" in body
+    assert "nearest edge" in body.split('id="overview-notes"')[1]
     # Chart island mirrors the table, nothing recomputed.
     assert 'data-chart="allocation"' in body
     assert "&#34;Equity&#34;" in body and "&#34;Alternatives&#34;" in body
@@ -187,7 +187,7 @@ def test_overview_withholds_results_while_classification_incomplete(
     assert "Within range" not in body
     assert ">Below<" not in body
     assert "withheld" in body
-    assert "no result is invented from partial data" in body
+    assert "unclassified or missing" in body
     # Withheld comparison suppresses the chart bands too.
     assert "data-target-min" not in body
 
@@ -275,4 +275,4 @@ def test_fx_update_does_not_hide_targets_for_fully_classified_holdings(app, clie
             assert summary["allocation_target_calculation_complete"]
             body = client.get("/overview").get_data(as_text=True)
             assert 'data-target-min="[70.0, 0.0, 10.0, 0.0]"' in body
-            assert "Comparison to your target ranges is withheld" not in body
+            assert "Target comparison withheld" not in body

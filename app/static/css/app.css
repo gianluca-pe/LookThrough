@@ -1375,7 +1375,68 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
   .web-preview .retirement-report :is(th, td) { padding: 3px; white-space: normal; }
 }
 
-/* Keep the current status visible while the individual fixes are folded. */
+/* Overview keeps totals, controls and exceptions in view. */
+.overview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+  margin-left: auto;
+}
+.overview-controls .asof-form { margin: 0; gap: var(--space-2); }
+.overview-controls .field-error { flex-basis: 100%; }
+.overview-controls .hint, .overview-date { display: none; }
+.overview-page {
+  --font-num: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.overview-page .card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.overview-page .card + .card {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-4);
+}
+.overview-page .headline { font-size: clamp(1.6rem, 4vw, 2.25rem); line-height: 1.2; }
+.overview-page .headline .money { white-space: normal; overflow-wrap: anywhere; }
+.overview-page .headline .ccy { font-size: var(--text-lg); font-weight: 500; }
+.overview-page summary { cursor: pointer; color: var(--color-accent); font-size: var(--text-sm); }
+.overview-page details[open] > summary { margin-bottom: var(--space-2); }
+.overview-page .card-head h2 { margin-right: auto; }
+.overview-page .card-head a { font-size: var(--text-sm); }
+.overview-page .chart-box { max-width: none; height: 12rem; }
+.overview-page table.data th { text-transform: none; letter-spacing: normal; font-size: inherit; }
+.overview-page table.data :is(th, td) { padding-inline: var(--space-2); }
+.overview-page table.data tfoot td { font-weight: 600; }
+.overview-page .form-actions { flex-wrap: wrap; }
+#overview-notes { margin-bottom: var(--space-5); font-size: var(--text-sm); }
+@container (min-width: 58rem) {
+  .overview-page [aria-labelledby="currency-totals-heading"] {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--space-5);
+  }
+  #currency-totals-heading, #currency-totals-heading + :is(p, .table-wrap) { grid-column: 1 / -1; }
+}
+@media (max-width: 58rem) {
+  .overview-controls { margin-left: 0; }
+}
+@media (scripting: none) {
+  .overview-page .chart-box { display: none; }
+  .overview-page .table-wrap { grid-column: 1 / -1; }
+}
+@media print {
+  .overview-controls { display: none; }
+  .overview-date { display: inline; }
+  .overview-page .card { break-inside: avoid; }
+}
+
+/* Keep alert counts visible while the individual fixes are folded. */
 .card.attention-card { padding-block: 0; }
 .attention-card summary {
   cursor: pointer;
@@ -1386,7 +1447,7 @@ details.year-detail[open] summary { margin-bottom: var(--space-2); }
 .attention-card summary::marker { color: var(--color-accent); }
 .attention-card summary > * { margin-inline-end: var(--space-2); }
 .attention-card details[open] { padding-bottom: var(--space-3); }
-.attention-clear { color: var(--color-accent); }
+.overview-page .card.attention-card { padding-top: 0; margin-bottom: 0; }
 
 .sim-line { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:var(--space-3); }
 .sim-form .field { min-width:0; }

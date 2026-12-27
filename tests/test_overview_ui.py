@@ -166,7 +166,7 @@ def test_overview_current_state(client: FlaskClient, valued_portfolio: None) -> 
     assert "12,345.67" in body
     assert "Values as of 2 Aug 2026 · reporting in EUR" in body
     assert "Included portfolio value" in body
-    assert "All 1 positions valued and current." in body
+    assert "1 position</summary>" in body
     # The valued instrument is unclassified: an actionable classification
     # item links to its editor .
     attention = body.split('id="attention-heading"', 1)[1].split("</section>", 1)[0]
@@ -217,6 +217,8 @@ def test_overview_partial_is_labelled_known_subtotal(
     assert "Known subtotal" in body
     assert "10,000.00" in body
     assert "Partial" in body
+    assert 'id="value-breakdown" open' in body
+    assert "Data state" in body
     # Not presented as complete.
     assert "valued and current" not in body
 
@@ -484,7 +486,7 @@ def test_overview_combines_investment_and_cash_subtotals(
     body = client.get("/overview").get_data(as_text=True)
     assert "Included portfolio value" in body
     assert "12,000.00" in body
-    assert "All 1 positions and 1 cash balances valued and current." in body
+    assert "1 position · 1 cash balance</summary>" in body
     subtotals = _subtotals_block(body)
     assert "Investments (gross)" in subtotals and "10,000.00" in subtotals
     assert "Cash (gross)" in subtotals and "2,000.00" in subtotals
@@ -532,9 +534,9 @@ def test_overview_institution_and_currency_charts_match_exact_tables(
     assert "USD" in currency and "5,000.00" in currency
     assert "4,500.00" in currency
     assert 'data-percentages="[69.0, 31.0]"' in currency
-    assert "Share of known included value" in currency
+    assert "Share" in currency and "Data state" not in currency
     assert "69.0%" in currency and "31.0%" in currency
-    assert "does not infer the underlying economic currency exposure" in currency
+    assert "underlying currency exposure" in body.split('id="overview-notes"')[1]
     assert "charts show only known reporting values" in institution.lower()
     assert_no_inline_script(body, OVERVIEW_CHART_SCRIPTS)
 
@@ -593,7 +595,7 @@ def test_overview_confirmed_zero_is_a_real_cash_value(
         _confirm(portfolio, account, "0")
     body = client.get("/overview").get_data(as_text=True)
     cash_row = _cash_row(body)
-    assert "0.00" in cash_row and "1 cash balances valued" in cash_row
+    assert "0.00" in cash_row and "1 cash balance valued" in cash_row
 
 
 def test_overview_untouched_account_is_not_a_known_zero(
@@ -685,8 +687,8 @@ def test_overview_zero_share_is_a_real_zero_not_missing(
     # The exclusion is stated by the gross/excluded subline; Attention stays
     # actionable-only.
     assert "10,000.00" in card and "stays outside the portfolio" in card
-    attention = body.split('id="attention-heading"', 1)[1].split("</section>", 1)[0]
-    assert "excluded from the portfolio value" not in attention
+    assert 'id="value-breakdown" open' in card
+    assert 'id="attention-heading"' not in body
 
 
 def test_overview_missing_value_has_no_synthetic_overlay(

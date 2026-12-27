@@ -14,6 +14,14 @@ accepts formats 1–12. The chooser reviews older databases before upgrade.
 The Mac build is ad hoc signed for local use. Distribution signing,
 notarization and clean-machine installation remain unverified.
 
+### Build 14 · Overview
+
+The date and reporting currency sit beside the page title on wide screens.
+The total expands into a gross breakdown, Attention appears only for
+actionable items, and Calculation notes collect the methodology. Overview
+uses the system font with tabular figures and lighter section dividers.
+Portfolio calculations, stored data and backup formats are unchanged.
+
 ### Build 13 verification · 27 December 2026
 
 Mac help now points to the native File menu and local data folder. Browser

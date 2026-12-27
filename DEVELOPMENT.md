@@ -293,15 +293,16 @@ interactive Mac session, Chrome, Node 22+ and free loopback port 5001.
 It starts run.sh in a temporary copy with independently generated samples.
 It launches the bundle through Launch Services and compares both
 Overview allocation charts and tables and both Holdings tables with headless Chrome.
-Native checks verify the four Overview sections, collapsed alerts, and links
-to Funding & buckets, Planner and Accounts. Inspect the numbered screenshots
+Native checks verify Overview with and without alerts, keyboard access to
+corrective actions and links to Funding & buckets, Planner and Accounts. Inspect the numbered screenshots
 and attention.png in the printed evidence folder.
 
 For reserve checks, run `.venv/bin/python tests/funding_demo.py --state surplus --port 5191`
 and `node tests/funding_browser.cjs 5191 surplus` in separate terminals.
 Repeat with growth, partial or timing in both commands. The browser script
-checks keyboard navigation from Overview, reduced motion, chart/table agreement,
-390px width and reporting currency recovery without JavaScript. It writes
+checks the Overview breakdown, keyboard access to Calculation notes,
+reduced motion, chart/table agreement, 390px width and reporting currency
+error recovery without JavaScript on both Overview and Funding & buckets. It writes
 `/tmp/lt-funding-<state>-desktop.png` and the corresponding narrow capture.
 
 The lifecycle checks launch additional bundle copies under a temporary HOME,

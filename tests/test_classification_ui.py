@@ -324,7 +324,8 @@ def test_overview_role_allocation_exact_denominator_and_unclassified(
     assert "300.00" in equity and "50.0%" in equity
     liquidity = card.split("<td>Liquidity</td>", 1)[1].split("</tr>", 1)[0]
     assert "300.00" in liquidity and "50.0%" in liquidity
-    assert "classified included value" in card and "600.00" in card
+    notes = body.split('id="overview-notes"')[1]
+    assert "classified included value" in notes and "600.00" in notes
     # The 250 unclassified investment stays visible outside the denominator.
     assert "Unclassified" in card and "250.00" in card
     assert 'href="/instruments"' in card

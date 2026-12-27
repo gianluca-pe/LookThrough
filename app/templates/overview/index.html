@@ -4,7 +4,10 @@
 {% block title %}Overview{% endblock %}
 {% block heading %}Overview{% endblock %}
 {% block as_of %}
-<span class="as-of">Values as of {{ summary.as_of_date|display_date }} · reporting in {{ summary.reporting_currency }}</span>
+<div class="overview-controls">
+  {% include '_reporting_controls.html' %}
+</div>
+<span class="as-of overview-date">Values as of {{ summary.as_of_date|display_date }} · reporting in {{ summary.reporting_currency }}</span>
 {% endblock %}
 {% block scripts %}
 {# Vendored Chart.js (no CDN or chart network requests) plus the chart
@@ -15,8 +18,7 @@
 {% endblock %}
 {% block content %}
 
-{% include '_reporting_controls.html' %}
-
+<div class="overview-page">
 <section class="card" aria-labelledby="total-heading">
   <h2 class="card-label" id="total-heading">
     {{- "Known included portfolio value" if summary.included_status == "partial" else "Included portfolio value" -}}
@@ -26,38 +28,30 @@
   {% else %}
   <div class="headline">{{ money_missing() }}</div>
   {% endif %}
-  {{ portfolio_subtotals(summary) }}
-  <p class="meta">
-    {% if summary.included_status == "partial" %}
-      {{ badge("missing", "Partial") }}
-      Known subtotal for {{ summary.total_reporting_valued_count }} of {{ summary.total_item_count }} positions and cash balances —
-      the rest are excluded, never counted as zero.
-    {% elif summary.included_status == "missing" %}
-      {{ badge("missing", "Missing") }}
-      Nothing has a reporting value as of this date. Add prices, statement values, cash confirmations, and FX on the Values step.
-    {% elif summary.included_status == "stale" %}
-      {{ badge("stale", "Stale") }}
-      All {{ summary.position_count }} positions{% if summary.cash_balance_count %} and {{ summary.cash_balance_count }} cash balances{% endif %} valued; at least one source is older than its freshness setting.
-    {% elif summary.included_status == "empty" %}
-      No positions or cash balances as of this date.
-    {% else %}
-      All {{ summary.position_count }} positions{% if summary.cash_balance_count %} and {{ summary.cash_balance_count }} cash balances{% endif %} valued and current.
-    {% endif %}
-  </p>
+  {% if summary.included_status == "partial" %}
+  <p>{{ badge("missing", "Partial") }} Known subtotal for {{ summary.total_reporting_valued_count }} of {{ summary.total_item_count }} positions and cash balances.</p>
+  {% elif summary.included_status == "missing" %}
+  <p>{{ badge("missing", "Missing") }} No reporting values available for this date.</p>
+  {% elif summary.included_status == "stale" %}
+  <p>{{ badge("stale", "Stale") }} Includes outdated values.</p>
+  {% elif summary.included_status == "empty" %}
+  <p>No positions or cash balances as of this date.</p>
+  {% endif %}
+  {% if summary.total_item_count %}
+  <details id="value-breakdown"{% if summary.included_status != 'current' or summary.excluded_by_share_reporting_amount or summary.restricted_reporting_amount or summary.term_liquidity_reporting_amount %} open{% endif %}>
+    <summary>{{ summary.position_count }} position{{ '' if summary.position_count == 1 else 's' }}{% if summary.cash_balance_count %} · {{ summary.cash_balance_count }} cash balance{{ '' if summary.cash_balance_count == 1 else 's' }}{% endif %}</summary>
+    {{ portfolio_subtotals(summary) }}
+  </details>
+  {% endif %}
 </section>
+{% if summary.actionable_attention_items or retirement_alerts or relationship_attention_items %}
 <section class="card attention-card" aria-label="Attention">
   <details id="attention-heading">
     <summary><strong>Attention</strong>
       {% for label, count in alert_counts %}
       <span class="badge badge-warning">{{ label }} · {{ count }}</span>
-      {% else %}
-      <span class="attention-clear">{{ 'All values current' if summary.included_status == 'current' else 'No outstanding alerts' }}</span>
       {% endfor %}
     </summary>
-  {# Actionable items only: missing/stale value sources plus
-     classification gaps. Standing share/access facts are stated by the
-     headline sublines, not nagged here. #}
-  {% if summary.actionable_attention_items or retirement_alerts or relationship_attention_items %}
   <ul class="attention-list">
     {% for item in summary.actionable_attention_items %}{{ attention_list_item(item) }}{% endfor %}
     {% for item in relationship_attention_items %}
@@ -95,11 +89,9 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}
-  <p class="muted small">No outstanding data, account or retirement alerts for this date.</p>
-  {% endif %}
   </details>
 </section>
+{% endif %}
 
 {% if summary.role_classified_denominator_amount or summary.role_unclassified_investment_amount %}
 <section class="card" aria-labelledby="role-allocation-heading">
@@ -117,10 +109,10 @@
     <canvas aria-hidden="true"></canvas>
   </div>
   {% endif %}
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="role-allocation-heading">
     <table class="data">
       <thead>
-        <tr><th scope="col">Role</th><th scope="col" class="num">Included</th><th scope="col" class="num">% of classified</th>{% if summary.allocation_targets_complete %}<th scope="col" class="num">Target range</th><th scope="col">Compared to target</th>{% endif %}<th scope="col" class="num">Accessible now</th></tr>
+        <tr><th scope="col">Role</th><th scope="col" class="num">Included</th><th scope="col" class="num">% of classified</th>{% if summary.allocation_targets_complete %}<th scope="col" class="num">Target range</th><th scope="col">Target gap</th>{% endif %}<th scope="col" class="num">Accessible now</th></tr>
       </thead>
       <tbody>
         {% for row in summary.role_allocation if row.included_reporting_amount or row.range_state is not none %}
@@ -134,7 +126,7 @@
             {%- if row.range_state == "within" %}Within range
             {%- elif row.range_state in ["below", "above"] %}
             {{ badge("warning", "Below" if row.range_state == "below" else "Above") }}
-            gap {{ money({"amount": row.gap_to_range_amount, "currency": summary.reporting_currency}) }}
+            {{ money({"amount": row.gap_to_range_amount, "currency": summary.reporting_currency}) }}
             <span class="meta">({{ row.gap_to_range_percentage|percentage_amount(1) }} pt)</span>
             {%- else %}{{ money_missing() }}{% endif %}
           </td>
@@ -162,24 +154,14 @@
       </tfoot>
     </table>
   </div>
-  <p class="meta">Percentages of the classified included value
-    {{ money({"amount": summary.role_classified_denominator_amount, "currency": summary.reporting_currency}) }}.
-    {%- if summary.role_cash_amount %} Cash
-    {{ money({"amount": summary.role_cash_amount, "currency": summary.reporting_currency}) }}
-    counts as Liquidity.{% endif %}
-    Rows and percentages are individually rounded; the Total row matches the headline included value.</p>
   {% endif %}
-  {% if summary.allocation_targets_complete and summary.allocation_target_calculation_complete %}
-  <p class="meta">Gaps show the distance to your target range — not advice.</p>
-  {% elif summary.allocation_targets_complete %}
-  <p class="meta">Comparison to your target ranges is withheld while some included value is unclassified or unvalued — no result is invented from partial data.</p>
-  {% else %}
-  <p class="meta">No allocation target ranges set. Use Edit target ranges to enter your acceptable range for each role.</p>
+  {% if summary.allocation_targets_complete and not summary.allocation_target_calculation_complete %}
+  <p class="meta">Target comparison withheld while values are unclassified or missing.</p>
   {% endif %}
   {% if summary.role_unclassified_investment_amount %}
   <p class="meta"><strong>Unclassified:</strong>
     {{ money({"amount": summary.role_unclassified_investment_amount, "currency": summary.reporting_currency}) }}
-    of included value sits outside those percentages — never spread across roles silently.
+    excluded from allocation percentages.
     <a href="{{ url_for('instruments.index') }}">Classify instruments →</a></p>
   {% endif %}
 </section>
@@ -188,6 +170,7 @@
 <section class="card" aria-labelledby="currency-totals-heading">
   <h2 id="currency-totals-heading">Value by currency</h2>
   {% if summary.reporting_totals_by_currency %}
+  {% set currency_issues = summary.reporting_totals_by_currency|rejectattr('status', 'equalto', 'current')|list %}
   {% if currency_chart %}
   <div class="chart-box" data-chart="value-breakdown"
        data-labels="{{ currency_chart.labels|tojson|forceescape }}"
@@ -198,22 +181,34 @@
     <canvas aria-hidden="true"></canvas>
   </div>
   {% endif %}
-  <div class="table-wrap"><table class="data">
-    <thead><tr><th scope="col">Currency</th><th scope="col" class="num">Gross native value</th><th scope="col" class="num">Included in {{ summary.reporting_currency }}</th><th scope="col" class="num">Share of known included value</th><th scope="col">Data state</th></tr></thead>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="currency-totals-heading"><table class="data">
+    <thead><tr><th scope="col">Currency</th><th scope="col" class="num">Gross native value</th><th scope="col" class="num">Included in {{ summary.reporting_currency }}</th><th scope="col" class="num">{{ 'Share of known value' if summary.included_status == 'partial' else 'Share' }}</th>{% if currency_issues %}<th scope="col">Data state</th>{% endif %}</tr></thead>
     <tbody>{% for row in summary.reporting_totals_by_currency %}<tr>
       <th scope="row">{{ row.native_currency }}</th>
       <td class="num">{% if row.native_amount is not none %}{{ money({"amount": row.native_amount, "currency": row.native_currency}) }}{% else %}{{ money_missing("unavailable") }}{% endif %}</td>
       <td class="num">{% if row.included_reporting_amount is not none %}{{ money({"amount": row.included_reporting_amount, "currency": summary.reporting_currency}) }}{% else %}{{ money_missing("incomplete") }}{% endif %}</td>
       <td class="num">{% if row.included_percentage is not none %}{{ row.included_percentage|percentage_amount(1) }}%{% else %}—{% endif %}</td>
-      <td>{% if row.status == "partial" %}{{ badge("missing", "Partial") }} {{ row.reporting_valued_count }} of {{ row.item_count }} sources
+      {% if currency_issues %}<td>{% if row.status == "partial" %}{{ badge("missing", "Partial") }} {{ row.reporting_valued_count }} of {{ row.item_count }} sources
           {% elif row.status == "missing" %}{{ badge("missing", "Missing") }} reporting FX unavailable
           {% elif row.status == "stale" %}{{ badge("stale", "Stale") }}
-          {% else %}Current{% endif %}</td>
+          {% endif %}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
-  <p class="meta">Percentages use the known included value; missing reporting values are excluded, never counted as zero. This groups holdings by their source or valuation currency and does not infer the underlying economic currency exposure of global or mixed holdings. Gross native values reconcile source currencies before FX. Included values apply account share and convert through the same reporting path used by the portfolio headline.</p>
   {% else %}<p>{{ money_missing("No eligible price, statement value, or cash source as of this date.") }}</p>{% endif %}
 </section>
+
+<details id="overview-notes">
+  <summary>Calculation notes</summary>
+  <p>The selected date and currency apply to this view only. Missing reporting values are excluded from totals and shares. Stale values still count.</p>
+  {% if summary.role_classified_denominator_amount %}
+  <p>Allocation percentages use the classified included value of {{ money({"amount": summary.role_classified_denominator_amount, "currency": summary.reporting_currency}) }}.
+    {% if summary.role_cash_amount %}Cash of {{ money({"amount": summary.role_cash_amount, "currency": summary.reporting_currency}) }} counts as Liquidity.{% endif %}
+    Each row is rounded independently. The total includes unclassified investments.
+    {% if summary.allocation_targets_complete %}Gaps measure the distance to the nearest edge of the target range when outside it.{% endif %}</p>
+  {% endif %}
+  <p>Currency groups use each source’s valuation currency. A fund’s underlying currency exposure can differ.
+    Gross amounts use native currencies. Included amounts reflect your account share and reporting FX rates.</p>
+</details>
 
 <nav class="analysis-links" aria-label="Related views">
   <a id="funding-link" href="{{ url_for('overview.funding', as_of=summary.as_of_date.isoformat(), ccy=summary.reporting_currency) }}">Funding &amp; buckets →</a>
@@ -224,5 +219,6 @@
   <a class="btn" href="{{ url_for('positions.show_values') }}">Update values</a>
   <a class="btn btn-plain" href="{{ url_for('activity.history') }}">Activity history</a>
 </p>
+</div>
 {{ currency_datalist() }}
 {% endblock %}

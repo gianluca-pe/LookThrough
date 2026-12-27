@@ -66,8 +66,14 @@ entries stay on the form. Review them and retry once the other save finishes.
 
 ## Weekly portfolio review
 
-Open **Overview** to check the included value. Expand **Attention** for
-individual fixes, then review **Asset allocation** and **Value by currency**.
+Open **Overview** and choose a date and reporting currency for this view.
+Select the position and cash counts under the total to see the gross breakdown.
+It opens automatically for incomplete or stale values, share exclusions,
+restricted funds and term liquidity. **Attention** appears only when there
+are items to review. Expand it for individual fixes.
+
+Review **Asset allocation** and **Value by currency**. Expand **Calculation
+notes** for the percentage bases, target gaps and currency treatment.
 Currency groups use the valuation currency of each source. A global fund
 can hold investments exposed to several different currencies.
 
