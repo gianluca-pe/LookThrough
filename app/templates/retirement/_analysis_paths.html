@@ -1,8 +1,8 @@
 {% from 'retirement/_analysis_components.html' import figure %}
 <section class="card">
 <h2>Follow one market sequence</h2>
-<p>Each path pairs the same market returns across strategies and allocations. The examples below show individual outcomes, not typical forecasts.</p>
-<form method="get" class="mc-path-form" novalidate>
+<p class="meta">Each path applies the same market returns across strategies and allocations.</p>
+<form method="get" class="mc-path-form asof-form" novalidate>
 {% if run_token %}<input type="hidden" name="run" value="{{ run_token }}">{% endif %}
 <input type="hidden" name="view" value="paths"><input type="hidden" name="mix" value="{{ mix }}">
 <input type="hidden" name="strategy" value="{{ strategy }}"><input type="hidden" name="money" value="{{ money_basis }}">
@@ -14,7 +14,7 @@
 </form>
 <div class="analysis-links">
 {% for s in strategies %}{% for label,n in s.examples.items() %}
-<a href="{{ link('paths',path=n) }}">{{ s.label if result.resilience else strategy_name(result,p) }} · {{ label }} (#{{ n }})</a>
+<a href="{{ link('paths',path=n) }}">{{ s.label if result.resilience else strategy_name(result,p) }}: {{ label }} (#{{ n }})</a>
 {% endfor %}{% endfor %}</div>
 </section>
 {% if path %}
@@ -28,15 +28,15 @@
 {% endif %}
 {% endfor %}
 {% set labels=strategies|map(attribute='label')|list if result.resilience else [strategy_name(result,p)] %}
-{{ figure('Path ' ~ path_number ~ ' · Capital','line','Nominal USD','Age at year-end',labels,capital) }}
+{{ figure('Path ' ~ path_number ~ ' — Capital','line','Nominal USD','Age at year-end',labels,capital) }}
 {{ figure('Flexible paid','line','Nominal USD','Age at withdrawal',labels,flexible) }}
 {{ figure('Unpaid Core','line','Nominal USD','Age at withdrawal',labels,gaps) }}
 <section class="card"><h2>Annual market returns</h2>
-<div class="table-wrap"><table class="data"><thead><tr><th scope="col">Age at start</th>{% for role in roles %}<th class="num" scope="col">{{ role|capitalize }}</th>{% endfor %}</tr></thead>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Annual market returns"><table class="data"><thead><tr><th scope="col">Age at start</th>{% for role in roles %}<th class="num" scope="col">{{ role|capitalize }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in path.returns %}<tr><th scope="row">{{ p.current_age_years+loop.index0 }}</th>{% for role in roles %}<td class="num">{{ row[role]|percentage_amount(4) }}%</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
 {% for s in strategies %}{% set i=loop.index0 %}
-<details class="disclosure"><summary>{{ s.label if result.resilience else strategy_name(result,p) }} · decisions and payments</summary>
-<div class="table-wrap"><table class="data"><caption>Nominal USD at each withdrawal. Supported shows the highest level allowed by the forecast.</caption>
+<details class="disclosure"><summary>{{ s.label if result.resilience else strategy_name(result,p) }} — decisions and payments</summary>
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ s.label if result.resilience else strategy_name(result,p) }} decisions"><table class="data"><caption>Nominal USD at each withdrawal. Supported shows the highest level allowed by the forecast.</caption>
 <thead><tr><th scope="col">Age</th>{% for label in ['Supported','Budget level','Core paid','Core gap','Flexible budget','Flexible paid'] %}<th class="num" scope="col">{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in path.histories[i] %}
 {% set age=p.current_age_years+loop.index0 %}{% if age>=p.withdrawal_start_age_years %}

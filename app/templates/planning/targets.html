@@ -3,8 +3,8 @@
 {% block title %}Allocation targets{% endblock %}
 {% block heading %}Allocation targets{% endblock %}
 {% block content %}
-<p>Enter your acceptable range for each broad allocation role. These are your planning inputs, not recommendations.</p>
-<p class="meta">All four ranges together must allow a complete 100% allocation. Current allocation uses your included portfolio share; immediate FIRE funding uses accessible value separately.</p>
+<div class="surface-page">
+<p class="meta">Enter your target range for each allocation role. The four ranges together must allow a 100% allocation.</p>
 
 {% set target_fields = [] %}
 {% for role_code, role_label in economic_role_labels.items() %}
@@ -30,4 +30,10 @@
     <a class="btn btn-plain" href="{{ url_for('maintenance.settings') }}">Cancel</a>
   </div>
 </form>
+
+<details class="page-notes">
+  <summary>Target notes</summary>
+  <p>These ranges are your planning inputs, not recommendations. Asset allocation compares against included portfolio share; ten-year funding uses accessible value separately.</p>
+</details>
+</div>
 {% endblock %}

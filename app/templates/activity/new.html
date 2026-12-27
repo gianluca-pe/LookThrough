@@ -64,12 +64,10 @@
   {{ wt_field(form.effective_date, required=true,
               autofocus=(first_err == "effective_date" or ns.first_empty == "effective_date")) }}
   {{ wt_field(form.account_id, required=true, typeahead=true,
-              autofocus=(first_err == "account_id" or ns.first_empty == "account_id"),
-              hint="Type a few letters to filter.") }}
+              autofocus=(first_err == "account_id" or ns.first_empty == "account_id")) }}
   {{ wt_field(form.instrument_id, required=true, typeahead=true,
               new_instrument=(activity_type == "buy"),
-              autofocus=(first_err == "instrument_id" or ns.first_empty == "instrument_id"),
-              hint=("Type to filter, or choose Add a new instrument." if activity_type == "buy" else "Type a few letters to filter.")) }}
+              autofocus=(first_err == "instrument_id" or ns.first_empty == "instrument_id")) }}
   {% if activity_type == "sell" %}
   {# Quantity choice as radio cards. Presentation only: the
      submitted name/values are the backend-owned contract. The quantity input
@@ -93,8 +91,7 @@
               autofocus=(first_err == "unit_price" or ns.first_empty == "unit_price")) }}
   {{ wt_field(form.fee_amount, input_class="money-input",
               label=("Fee, " ~ ccy) if ccy else none,
-              autofocus=(first_err == "fee_amount"),
-              hint="Optional; leave blank for no fee.") }}
+              autofocus=(first_err == "fee_amount")) }}
 
   {# Server-calculated preview . With JS the region refreshes on
      field change; without JS the Preview button re-renders the page.
@@ -135,8 +132,7 @@
       {{ wt_field(form.new_instrument_name, required=true,
                   autofocus=(first_err == "new_instrument_name")) }}
       {{ wt_field(form.new_ticker_or_isin,
-                  autofocus=(first_err == "new_ticker_or_isin"),
-                  hint="Optional.") }}
+                  autofocus=(first_err == "new_ticker_or_isin")) }}
       {{ wt_field(form.new_valuation_currency_code, required=true, currency_suggest=true,
                   autofocus=(first_err == "new_valuation_currency_code"),
                   hint="Three-letter code, e.g. EUR.") }}

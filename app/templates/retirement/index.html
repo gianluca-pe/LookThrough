@@ -1,33 +1,42 @@
 {% extends "base.html" %}
 {% from "_macros.html" import error_summary, wt_field, wt_checkbox, first_error, currency_datalist %}
 {% block title %}Retirement{% endblock %}
-{% block heading %}Can I retire on this portfolio?{% endblock %}
+{% block heading %}Retirement{% endblock %}
 {% block scripts %}<script src="{{ static_url('js/retirement.js') }}" defer></script>{% if chart %}<script src="{{ static_url('js/vendor/chart.umd.min.js') }}" defer></script><script src="{{ static_url('js/charts.js') }}" defer></script>{% endif %}{% endblock %}
 {% block content %}
-<div class="retirement-workspace">
-<nav class="analysis-links" aria-label="Retirement"><strong aria-current="page">Planner</strong>
-<a id="funding-link" href="{{ url_for('overview.funding', as_of=form.base_date.data.isoformat() if form.base_date.data else none, ccy=request.args.get('ccy')) }}">Funding &amp; buckets</a>
-{% if result and result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}<a data-reviewed-action href="{{ url_for('monte_carlo.index',review=review_token) }}">Monte Carlo analysis</a>{% endif %}
-<a href="{{ url_for('monte_carlo.library') }}">Saved analyses</a></nav>
-<p class="lede">Under your assumptions, from where you stand today — see the lifestyle your portfolio can support. Revisit as life and balances change.</p>
-{% if plan and plan.planning_mode == 'budget' %}
-<p><a href="{{ url_for('retirement.budget', as_of=form.base_date.data.isoformat() if form.base_date.data else none) }}">View existing budget plan</a></p>
-{% endif %}
+<div class="retirement-workspace surface-page">
+<nav class="subnav" aria-label="Retirement">
+  <strong aria-current="page">Planner</strong>
+  <a id="funding-link" href="{{ url_for('overview.funding', as_of=form.base_date.data.isoformat() if form.base_date.data else none, ccy=request.args.get('ccy')) }}">Funding &amp; buckets</a>
+  {% if result and result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}<a data-reviewed-action href="{{ url_for('monte_carlo.index', review=review_token) }}">Monte Carlo analysis</a>{% endif %}
+  <a href="{{ url_for('monte_carlo.library') }}">Saved analyses</a>
+  {% if plan and plan.planning_mode == 'budget' %}<span class="subnav-end"><a href="{{ url_for('retirement.budget', as_of=form.base_date.data.isoformat() if form.base_date.data else none) }}">View existing budget plan</a></span>{% endif %}
+</nav>
+
+{% macro assumptions_section() %}
 <section class="card retirement-assumptions" aria-labelledby="assumptions-heading">
-<h2 id="assumptions-heading">Assumptions in this projection</h2>
+<h2 id="assumptions-heading">Assumptions</h2>
 {% if capacity %}
 {% set p = basis.plan %}
 <div class="retirement-facts">
-<div><span>Retire at</span><strong>{{ p.withdrawal_start_age_years }}</strong><small>Age now {{ p.current_age_years }} · through {{ p.final_age_years }}</small></div>
-<div><span>Core / year</span><strong>{{ p.currency_code }} {{ p.core_amount|money_amount(currency=p.currency_code) }}</strong><small>Today's purchasing power</small></div>
-<div><span>Money left at {{ p.final_age_years }}</span><strong>{{ p.currency_code }} {{ p.terminal_legacy_target_amount|money_amount(currency=p.currency_code) }}</strong><small>Today's purchasing power</small></div>
-<div><span>Inflation / year</span><strong>{{ p.core_inflation_decimal|percentage_amount(2) }}%</strong><small>Core, Flexible and money left</small></div>
+  <div><span>Retire at</span><strong>{{ p.withdrawal_start_age_years }}</strong><small>Age now {{ p.current_age_years }}, through {{ p.final_age_years }}</small></div>
+  <div><span>Core / year</span><strong>{{ p.currency_code }} {{ p.core_amount|money_amount(currency=p.currency_code) }}</strong><small>{{ p.base_date|display_date }} money</small></div>
+  <div><span>Final goal (age {{ p.final_age_years }})</span><strong>{{ p.currency_code }} {{ p.terminal_legacy_target_amount|money_amount(currency=p.currency_code) }}</strong><small>{{ p.base_date|display_date }} money</small></div>
+  <div><span>Inflation / year</span><strong>{{ p.core_inflation_decimal|percentage_amount(2) }}%</strong><small>Core, Flexible and goal</small></div>
 </div>
-<p class="meta">Portfolio &amp; today's money: {{ p.base_date|display_date }} · Net savings while working: {{ p.currency_code }} {{ p.annual_savings_amount|money_amount(currency=p.currency_code) }}/year.</p>
-{% if capacity.projection.years %}<p class="meta">Starting retirement capital: {{ p.currency_code }} {{ capacity.projection.years[0].starting_value_amount|money_amount(currency=p.currency_code) }} · Mix: {% for role, weight in starting_mix.items() %}{{ role|capitalize }} {{ weight|percentage_amount(1) }}%{{ ' / ' if not loop.last }}{% endfor %}. Projects excluded.</p>{% endif %}
-<p class="meta">Nominal returns: Equity {{ p.equity_return_decimal|percentage_amount(2) }}% · Income {{ p.income_return_decimal|percentage_amount(2) }}% · Liquidity {{ p.liquidity_return_decimal|percentage_amount(2) }}% · Alternatives {{ p.alternatives_return_decimal|percentage_amount(2) }}%.</p>
+<div class="item-meta">
+  <span>Portfolio date {{ p.base_date|display_date }}</span>
+  <span>Working savings {{ p.currency_code }} {{ p.annual_savings_amount|money_amount(currency=p.currency_code) }}/yr</span>
+  {% if capacity.projection.years %}<span>Starting capital {{ p.currency_code }} {{ capacity.projection.years[0].starting_value_amount|money_amount(currency=p.currency_code) }}</span>{% endif %}
+</div>
+{% if capacity.projection.years %}
+<div class="item-meta">
+  <span>Starting mix: {% for role, weight in starting_mix.items() %}{{ role|capitalize }} {{ weight|percentage_amount(1) }}%{{ ' / ' if not loop.last }}{% endfor %}</span>
+  <span>Returns: Equity {{ p.equity_return_decimal|percentage_amount(2) }}%, Income {{ p.income_return_decimal|percentage_amount(2) }}%, Liquidity {{ p.liquidity_return_decimal|percentage_amount(2) }}%, Alternatives {{ p.alternatives_return_decimal|percentage_amount(2) }}%</span>
+</div>
+{% endif %}
 {% else %}
-<p>Set the essentials below to find your calculated Flexible capacity, then choose the lifestyle you want to plan.</p>
+<p class="meta">Enter your horizon, Core spending, and return assumptions to calculate Flexible capacity.</p>
 {% endif %}
 <details class="disclosure" {% if not capacity or form.errors %}open{% endif %}>
 <summary>Change assumptions</summary>
@@ -36,76 +45,96 @@
 {% set first = first_error(form, ['base_date','currency_code','current_age_years','withdrawal_start_age_years','final_age_years','core_amount','annual_savings_amount','terminal_legacy_target_amount','inflation_percent','equity_return_percent','income_return_percent','liquidity_return_percent','alternatives_return_percent']) %}
 <div class="retirement-inputs">
 {% for name in ['base_date','currency_code','current_age_years','withdrawal_start_age_years','final_age_years','core_amount','annual_savings_amount','terminal_legacy_target_amount','inflation_percent'] %}
-{{ wt_field(form[name], required=true, autofocus=(first == name), currency_suggest=(name == 'currency_code'), hint=('Enter 0 for no savings. Added at year-end in the starting portfolio mix; savings stop at retirement.' if name == 'annual_savings_amount' else none)) }}
+{{ wt_field(form[name], required=true, autofocus=(first == name), currency_suggest=(name == 'currency_code')) }}
 {% endfor %}
 </div>
-<fieldset><legend>Annual returns, before inflation</legend><div class="retirement-inputs retirement-returns">{% for role in ['equity','income','liquidity','alternatives'] %}{{ wt_field(form[role ~ '_return_percent'], required=true, autofocus=(first == role ~ '_return_percent')) }}{% endfor %}</div></fieldset>
-<p class="hint">While working, salary covers your living costs. During retirement, the model pays spending at the start of each year, then applies that year's returns.</p>
+<fieldset><legend>Annual nominal returns</legend><div class="retirement-inputs retirement-returns">{% for role in ['equity','income','liquidity','alternatives'] %}{{ wt_field(form[role ~ '_return_percent'], required=true, autofocus=(first == role ~ '_return_percent')) }}{% endfor %}</div></fieldset>
 {{ form.project(class='btn btn-primary') }}
 </form>
 </details>
-<p class="meta">Planned retirement income: {% if incomes %}{% for income in incomes %}<a href="{{ url_for('retirement.income', income_id=income.id) }}">{{ income.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% else %}none{% endif %}{% if plan %} · <a href="{{ url_for('retirement.income') }}">Add income</a>{% else %}. Save a plan to add income.{% endif %}</p>
+<div class="item-meta">
+  <span>Planned retirement income: {% if incomes %}{% for income in incomes %}<a href="{{ url_for('retirement.income', income_id=income.id) }}">{{ income.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% else %}none{% endif %}</span>
+  {% if plan %}<a href="{{ url_for('retirement.income') }}">Add income</a>{% else %}<span>Save a plan to add income.</span>{% endif %}
+</div>
 </section>
+{% endmacro %}
+
+{% if not capacity or form.errors %}
+{{ assumptions_section() }}
+{% endif %}
+
 {% if capacity %}
 {% set p = basis.plan %}
 <section class="card retirement-answer" aria-labelledby="answer-heading">
 {% if capacity.status == 'missing' %}
-<h2 id="answer-heading">A few portfolio inputs are missing</h2><p>Complete the source values, classification or access information before calculating an allowance.</p><p><a href="{{ url_for('positions.holdings') }}">Review Holdings</a> · <a href="{{ url_for('positions.show_values') }}">Update values and FX</a></p>
+<h2 id="answer-heading">Missing portfolio inputs</h2>
+<p>Complete source values, classifications, or access settings before calculating capacity.</p>
+<div class="row-actions"><a href="{{ url_for('positions.holdings') }}">Review Holdings →</a><a href="{{ url_for('positions.show_values') }}">Update values and FX →</a></div>
 {% elif capacity.status == 'limit' %}
-<h2 id="answer-heading">The allowance exceeds the supported amount</h2><p>Check the amounts and return assumptions. No maximum is shown.</p>
+<h2 id="answer-heading">Capacity exceeds supported amount</h2>
+<p>Review the entered amounts and return assumptions.</p>
 {% else %}
-<h2 id="answer-heading">{% if capacity.status == 'funded' %}Retiring at {{ p.withdrawal_start_age_years }}, {{ 'you could draw from your portfolio and planned income' if capacity.includes_planned_income else 'you could withdraw' }}{% elif capacity.status == 'core_only' %}Core fits. There is no room for Flexible spending.{% else %}No room for Flexible spending{% endif %}</h2>
+<h2 id="answer-heading">{% if capacity.status == 'funded' %}Retiring at {{ p.withdrawal_start_age_years }}, {{ 'you could draw from your portfolio and planned income' if capacity.includes_planned_income else 'you could withdraw' }}{% elif capacity.status == 'core_only' %}Core fits with no room for Flexible spending{% else %}No room for Flexible spending{% endif %}</h2>
 {% if capacity.status == 'funded' %}<p class="retirement-big">{{ p.currency_code }} {{ capacity.total_monthly|money_amount(currency=p.currency_code) }} <span>/ month · calculated maximum</span></p>{% endif %}
-<p class="hint">Before any taxes on portfolio withdrawals. The simulator does not deduct these taxes; they would reduce the amount available for your lifestyle.</p>
-<div class="retirement-allowance"><div><span>Core budget / month</span><strong>{{ p.currency_code }} {{ capacity.core_monthly|money_amount(currency=p.currency_code) }}</strong></div><div><span>Calculated Flexible capacity / month</span><strong>{{ p.currency_code }} {{ capacity.flexible_monthly|money_amount(currency=p.currency_code) }}</strong><small id="capacity-flexible">{{ p.currency_code }} {{ capacity.flexible_amount|money_amount(currency=p.currency_code) }}/year</small></div></div>
+<div class="retirement-allowance">
+  <div><span>Core / month</span><strong>{{ p.currency_code }} {{ capacity.core_monthly|money_amount(currency=p.currency_code) }}</strong></div>
+  <div><span>Calculated Flexible capacity / month</span><strong>{{ p.currency_code }} {{ capacity.flexible_monthly|money_amount(currency=p.currency_code) }}</strong><small id="capacity-flexible">{{ p.currency_code }} {{ capacity.flexible_amount|money_amount(currency=p.currency_code) }}/year</small></div>
+</div>
 {% if capacity.status in ['funded','core_only'] %}
-<p>At the calculated maximum, your Core lifestyle{% if capacity.flexible_amount %} plus <strong>{{ p.currency_code }} {{ capacity.flexible_amount|money_amount(currency=p.currency_code) }}/year Flexible</strong>{% endif %} is funded in every retirement year and meets your final-capital goal under these assumptions.</p>
+<p class="meta">{{ p.base_date|display_date }} purchasing power, before withdrawal taxes. Covers Core{% if capacity.flexible_amount %} + {{ p.currency_code }} {{ capacity.flexible_amount|money_amount(currency=p.currency_code) }}/year Flexible{% endif %} and meets your final-age goal.</p>
 {% elif capacity.status == 'goal_shortfall' %}
-<p>Core alone is funded through age {{ p.final_age_years }}, but leaves {{ p.currency_code }} {{ capacity.final_today_amount|money_amount(currency=p.currency_code) }} — {{ p.currency_code }} {{ capacity.legacy_gap_today|abs|money_amount(currency=p.currency_code) }} less than you want.</p>
+<p>Core is funded through age {{ p.final_age_years }}, leaving {{ p.currency_code }} {{ capacity.final_today_amount|money_amount(currency=p.currency_code) }} — {{ p.currency_code }} {{ capacity.legacy_gap_today|abs|money_amount(currency=p.currency_code) }} below your final-age goal.</p>
 {% else %}
-<p><strong>Core alone first falls short at age {{ capacity.first_core_shortfall.age }}.</strong> {% if capacity.shortfall_cause == 'access' %}Capital remains, but available money cannot cover that year's Core spending.{% else %}Available money runs out while paying that year's Core spending.{% endif %}</p>
+<p><strong>Core first falls short at age {{ capacity.first_core_shortfall.age }}.</strong> {% if capacity.shortfall_cause == 'access' %}Capital remains, but accessible funds cannot cover Core.{% else %}Available funds run out while paying Core.{% endif %}</p>
 {% endif %}
-<p class="hint">All amounts above are in {{ p.base_date|display_date }} purchasing power. Monthly amounts are equivalents of annual spending. This is a deterministic projection under your assumptions.</p>
 {% endif %}
 {% if capacity.projection.status == 'stale' %}<p class="notice">Some portfolio inputs are stale. <a href="{{ url_for('positions.show_values') }}">Refresh values and FX</a> before relying on this result.</p>{% endif %}
+
 <div id="planned-lifestyle" class="retirement-lifestyle" data-lifestyle-status="{{ result.status if result else 'unreviewed' }}">
-<h3>The lifestyle I want to plan</h3>
-<p>Choose a fixed Flexible budget independently of the calculated maximum. Reviewing does not save it; changing balances or assumptions never automatically changes your saved choice.</p>
-{% if plan %}<p class="meta">Saved Flexible: {{ plan.currency_code }} {{ plan.flexible_amount|money_amount(currency=plan.currency_code) }}/year in {{ plan.base_date|display_date }} purchasing power.</p>{% else %}<p class="meta">No lifestyle has been saved yet.</p>{% endif %}
+<h3>Planned lifestyle</h3>
+{% if plan %}<p class="meta">Saved Flexible: {{ plan.currency_code }} {{ plan.flexible_amount|money_amount(currency=plan.currency_code) }}/year ({{ plan.base_date|display_date }} money).</p>{% else %}<p class="meta">No saved lifestyle yet.</p>{% endif %}
 <form method="post" id="lifestyle-form" novalidate>
 {{ target_form.csrf_token(id='lifestyle-csrf-token') if target_form.csrf_token is defined }}{{ target_form.review(id='lifestyle-review') }}{{ target_form.currency_code(id='lifestyle-currency') }}{{ error_summary(target_form) }}
-{{ wt_field(target_form.flexible_amount, required=true, autofocus=(target_form.flexible_amount.errors|length > 0), label='My annual Flexible spending — ' ~ p.currency_code ~ ', today’s money', hint='Annual amount in the purchasing power of the portfolio date above. Zero and amounts above capacity can be reviewed. Monthly equivalents are rounded for display only.') }}
+{{ wt_field(target_form.flexible_amount, required=true, autofocus=(target_form.flexible_amount.errors|length > 0), label='Annual Flexible spending — ' ~ p.currency_code ~ ', today’s money') }}
 <div class="retirement-actions">{{ target_form.review_lifestyle(class='btn btn-primary') }}{% if capacity.flexible_amount is not none %}{{ target_form.use_maximum(class='btn') }}{% endif %}</div>
 </form>
-<p id="retirement-review-status" class="notice" role="status" hidden>Inputs changed. The figures below describe the last reviewed lifestyle. Review your changes before saving or testing with Monte Carlo.</p>
-{% if target_form.errors %}<p class="notice">Correct the input and review again. Any charts below still describe the previous reviewed lifestyle, not the invalid entry.</p>{% endif %}
+<p id="retirement-review-status" class="notice" role="status" hidden>Inputs changed. The figures below belong to the last reviewed lifestyle. Review your changes before saving or running Monte Carlo.</p>
+{% if target_form.errors %}<p class="notice">Correct the input and review again. Charts below still show the previous reviewed lifestyle.</p>{% endif %}
 {% if result %}
-{% if result.status == 'missing' %}<p class="notice">Your chosen Flexible budget is retained, but affordability is unknown until the missing inputs are completed. Nothing can be adopted from this incomplete projection.</p>
+{% if result.status == 'missing' %}<p class="notice">Your Flexible budget is retained, but affordability is unknown until missing inputs are completed.</p>
 {% else %}
-<div class="retirement-allowance"><div><span>Reviewed Flexible / month</span><strong id="reviewed-flexible-monthly">{{ p.currency_code }} {{ result.flexible_monthly|money_amount(currency=p.currency_code) }}</strong></div><div><span>Reviewed Core + Flexible / month</span><strong>{{ p.currency_code }} {{ result.total_monthly|money_amount(currency=p.currency_code) }}</strong></div></div>
+<div class="retirement-allowance">
+  <div><span>Reviewed Flexible / month</span><strong id="reviewed-flexible-monthly">{{ p.currency_code }} {{ result.flexible_monthly|money_amount(currency=p.currency_code) }}</strong></div>
+  <div><span>Reviewed Core + Flexible / month</span><strong>{{ p.currency_code }} {{ result.total_monthly|money_amount(currency=p.currency_code) }}</strong></div>
+</div>
 <p><strong>{{ 'Saved lifestyle' if review_is_saved else 'Unsaved reviewed lifestyle' }}:</strong> Core {{ p.currency_code }} {{ result.core_amount|money_amount(currency=p.currency_code) }}/year + Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year.</p>
 {% if result.status in ['funded','core_only'] %}
-<p>This chosen lifestyle is funded in every retirement year, leaving <strong>{{ p.currency_code }} {{ result.final_today_amount|money_amount(currency=p.currency_code) }} at age {{ p.final_age_years }}</strong> in today's money and meeting the final-capital goal. This is not a guarantee under changing returns.</p>
-{% elif result.status == 'core_shortfall' %}<p class="notice"><strong>This chosen lifestyle does not fit: Core first falls short at age {{ result.first_core_shortfall.age }}.</strong> {% if result.shortfall_cause == 'access' %}Capital remains, but available money cannot pay Core.{% else %}Available money runs out while paying Core.{% endif %}</p>
-{% elif result.status == 'flexible_shortfall' %}<p class="notice"><strong>Flexible first falls short at age {{ result.first_flexible_shortfall.age }}.</strong> Core is funded throughout, but the full chosen lifestyle cannot be paid every year.</p>
-{% elif result.status == 'goal_shortfall' %}<p class="notice">Spending is funded throughout, but ending capital is {{ p.currency_code }} {{ result.final_today_amount|money_amount(currency=p.currency_code) }} — {{ p.currency_code }} {{ result.legacy_gap_today|abs|money_amount(currency=p.currency_code) }} below the final-capital goal in today's money.</p>
-{% else %}<p class="notice">An opening cash obligation remains unpaid at the end of this chosen projection.</p>{% endif %}
+<p class="meta">Funded every retirement year, leaving <strong>{{ p.currency_code }} {{ result.final_today_amount|money_amount(currency=p.currency_code) }}</strong> at age {{ p.final_age_years }} in today's money.</p>
+{% elif result.status == 'core_shortfall' %}<p class="notice"><strong>Core first falls short at age {{ result.first_core_shortfall.age }}.</strong> {% if result.shortfall_cause == 'access' %}Capital remains, but accessible funds cannot pay Core.{% else %}Available funds run out while paying Core.{% endif %}</p>
+{% elif result.status == 'flexible_shortfall' %}<p class="notice"><strong>Flexible first falls short at age {{ result.first_flexible_shortfall.age }}.</strong> Core is funded throughout, but the full Flexible budget cannot be paid every year.</p>
+{% elif result.status == 'goal_shortfall' %}<p class="notice">Spending is funded throughout, but ending capital is {{ p.currency_code }} {{ result.final_today_amount|money_amount(currency=p.currency_code) }} — {{ p.currency_code }} {{ result.legacy_gap_today|abs|money_amount(currency=p.currency_code) }} below your final-age goal.</p>
+{% else %}<p class="notice">An opening cash obligation remains unpaid at the end of this projection.</p>{% endif %}
 {% if not target_form.errors and not form.errors %}
 <form method="post" id="adoption-form" class="retirement-adoption" novalidate>
 {{ adoption_form.csrf_token(id='save-csrf-token') if adoption_form.csrf_token is defined }}<input type="hidden" name="review" value="{{ review_token }}" id="save-review">{{ error_summary(adoption_form) }}
 {% if result.status not in ['funded','core_only'] %}{{ wt_checkbox(adoption_form.acknowledge_failure, required=true, autofocus=(adoption_form.acknowledge_failure.errors|length > 0)) }}{% endif %}
-<div class="retirement-save">{{ adoption_form.save_plan(class='btn', autofocus=(adoption_form.save_plan.errors|length > 0)) }}<span class="hint">Adopts the reviewed Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year, not the calculated maximum. The ten-year reserve check uses Core only.</span></div>
+<div class="retirement-save">{{ adoption_form.save_plan(class='btn', autofocus=(adoption_form.save_plan.errors|length > 0)) }}</div>
 </form>
 {% endif %}
 {% endif %}
-{% else %}<p class="notice">Enter and review a Flexible budget, or explicitly choose the calculated maximum, to see its annual path.</p>{% endif %}
+{% else %}<p class="notice">Review a Flexible budget, or choose the calculated maximum, to see its annual path.</p>{% endif %}
 </div>
 </section>
+
+{% if not form.errors %}
+{{ assumptions_section() }}
+{% endif %}
+
 {% if result %}
 {% if chart %}
 <section class="card" aria-labelledby="spending-heading">
 <h2 id="spending-heading">Actual spending by year</h2>
-<p class="meta">{{ p.currency_code }} / year · Bars: nominal, including inflation · Dashed line: the same spending in today's money</p>
+<p class="meta">{{ p.currency_code }}/year · Bars: nominal, including inflation · Dashed line: today's money</p>
 {% set selected = result.projection.years[chart.initial_index] %}
 <div class="retirement-year-readout" aria-live="polite" aria-atomic="true">
   <div><span id="spending-year-label">Payments at age {{ selected.age }}</span><strong id="spending-nominal">{{ p.currency_code }} {{ selected.total_paid_amount|money_amount(currency=p.currency_code) }} / year</strong></div>
@@ -119,17 +148,16 @@
      data-labels="{{ chart.ages|tojson|forceescape }}" data-core="{{ chart.core|tojson|forceescape }}"
      data-flexible="{{ chart.flexible|tojson|forceescape }}" data-total="{{ chart.total|tojson|forceescape }}"
      data-today="{{ chart.today|tojson|forceescape }}" data-currency="{{ p.currency_code }}" data-money-places="{{ p.currency_code|currency_places }}"
-     role="img" aria-label="Annual Core and Flexible payments in nominal amounts, with a dashed line showing the same payments in today's purchasing power. Exact figures in the detailed annual path linked below."><canvas aria-hidden="true"></canvas></div>
-<p class="hint">The line is another way to read the same payments, not an extra allowance. If Core falls short, both reflect what can actually be paid. Working-year living costs are covered outside this projection.</p>
+     role="img" aria-label="Annual Core and Flexible payments in nominal amounts, with a dashed line showing the same payments in today's purchasing power."><canvas aria-hidden="true"></canvas></div>
 </section>
 <section class="card" aria-labelledby="capital-heading">
 <h2 id="capital-heading">Ending capital</h2>
-<p class="meta">{{ p.currency_code }} · today's purchasing power · age at the end of the year</p>
+<p class="meta">{{ p.currency_code }} · today's purchasing power · year-end age</p>
 <p id="capital-goal">Your goal at age {{ p.final_age_years }}: <strong>{{ p.currency_code }} {{ result.legacy_today_amount|money_amount(currency=p.currency_code) }} in today's money</strong> = <strong>{{ p.currency_code }} {{ result.legacy_nominal_amount|money_amount(currency=p.currency_code) }} in that year's money (nominal)</strong>, using your {{ p.core_inflation_decimal|percentage_amount(2) }}% inflation assumption.</p>
 {% set ending = result.projection.years[-1] %}
 <div class="retirement-year-readout" aria-live="polite" aria-atomic="true">
   <div><span id="capital-year-label">Capital at age {{ ending.ending_age }} · today’s money</span><strong id="capital-today">{{ p.currency_code }} {{ ending.ending_value_today|money_amount(currency=p.currency_code) }}</strong></div>
-  <div><span>Equivalent in that year's money (nominal)</span><strong id="capital-nominal">{{ p.currency_code }} {{ ending.ending_value_amount|money_amount(currency=p.currency_code) }}</strong></div>
+  <div><span>Nominal</span><strong id="capital-nominal">{{ p.currency_code }} {{ ending.ending_value_amount|money_amount(currency=p.currency_code) }}</strong></div>
 </div>
 <div class="retirement-year-picker" hidden>
   <label for="capital-year">Inspect age <output id="capital-age" for="capital-year">{{ ending.ending_age }}</output></label>
@@ -138,16 +166,36 @@
 <div class="chart-box chart-box-tall" data-chart="affordability" data-series="capital"
      data-labels="{{ chart.ending_ages|tojson|forceescape }}" data-capital="{{ chart.capital|tojson|forceescape }}" data-nominal="{{ chart.capital_nominal|tojson|forceescape }}"
      data-goal="{{ chart.goal|tojson|forceescape }}" data-currency="{{ p.currency_code }}" data-money-places="{{ p.currency_code|currency_places }}"
-     role="img" aria-label="Capital remaining at each year end and your final-age goal, in today's money. Inspect an age to see its nominal equivalent. Exact figures in the detailed annual path linked below."><canvas aria-hidden="true"></canvas></div>
-<p class="hint">The dashed line marks the amount you want left at {{ p.final_age_years }}; it is an end goal, not a minimum balance for every year.</p>
+     role="img" aria-label="Capital remaining at each year end and your final-age goal, in today's money."><canvas aria-hidden="true"></canvas></div>
 </section>
 {% endif %}
+
+{% if result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}
+<section class="card" aria-labelledby="mc-entry-heading">
+  <div class="card-head">
+    <h2 id="mc-entry-heading">Test changing investment returns</h2>
+    <a class="btn" data-reviewed-action href="{{ url_for('monte_carlo.index', review=review_token) }}">Test with Monte Carlo</a>
+  </div>
+  <p class="meta">Compare your current mix with an alternative across 1,000 simulated market paths using the reviewed Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year.</p>
+</section>
+{% endif %}
+
 <p class="retirement-details"><a href="{{ url_for('retirement.details', review=review_token) }}" target="_blank" rel="noopener">View / print detailed assumptions &amp; annual path <span class="meta">({% if config.MAC_APP %}new window{% else %}new tab{% endif %})</span></a></p>
-{% if result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}<section class="card"><h2>Test changing investment returns</h2><p>See how often this reviewed lifestyle holds up across simulated market paths, and compare your current mix with another allocation. Saving first is not required.</p><a class="btn" data-reviewed-action href="{{ url_for('monte_carlo.index', review=review_token) }}">Test with Monte Carlo</a><p class="hint">Tests the reviewed Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year. Temporary experiment edits do not adopt a plan. The first risk profile models USD outcomes.</p></section>{% endif %}
-<noscript><p>The detailed annual path includes the data for both charts. Projections and saving work without JavaScript.</p></noscript>
+<noscript><p class="meta">The detailed annual path includes exact tables for both charts. Projections and saving work without JavaScript.</p></noscript>
 {% endif %}
 {% endif %}
-<p class="meta retirement-history"><a href="{{ url_for('retirement.scenarios') }}">Saved return comparisons</a></p>
+
+<details id="retirement-notes" class="page-notes">
+  <summary>Calculation notes</summary>
+  <p>Deterministic projection under your entered assumptions; figures are before withdrawal taxes and are not guarantees under changing returns. Projects are excluded from retirement capital.</p>
+  <p>While working, salary is assumed to cover living costs and net savings enter at year-end in the starting mix. During retirement, spending is paid at the start of each year before returns.</p>
+  <p>Reviewing a Flexible budget is unsaved exploration. Saving adopts only the reviewed Flexible target (never automatically following capacity); ten-year reserves use Core only. Monthly figures are rounded display equivalents.</p>
+  <p>In the spending chart, the dashed line shows the same payments in today's purchasing power. In the capital chart, the dashed line marks the final-age goal at age {{ basis.plan.final_age_years if capacity else 'final' }}.</p>
+</details>
+
+<nav class="analysis-links" aria-label="Related views">
+  <a href="{{ url_for('retirement.scenarios') }}">Saved return comparisons →</a>
+</nav>
 </div>
 {{ currency_datalist() }}
 {% endblock %}

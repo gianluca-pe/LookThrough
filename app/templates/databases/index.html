@@ -1,8 +1,8 @@
 {% extends 'databases/base.html' %}
 {% block content %}
-<div class="database-intro"><p class="database-eyebrow">Your local workspace</p><h1>Choose a database</h1>
-{% if config.MAC_APP %}<p>Open a portfolio or create a new database. To import a closed SQLite database or a LookThrough backup ZIP, choose File → Import Database… (⌘I).</p>
-{% else %}<p>Open a portfolio to pick up where you left off, or start with an empty database.</p>{% endif %}</div>
+<div class="database-intro"><h1>Choose a database</h1>
+{% if config.MAC_APP %}<p>Open a portfolio or create a new database. To import a closed SQLite database or a LookThrough backup ZIP, use File → Import Database… (⌘I).</p>
+{% else %}<p>Open a portfolio or start with an empty database.</p>{% endif %}</div>
 {% if folder_error %}<p class="flash flash-error" role="alert">{{ folder_error }}</p>{% endif %}
 <div class="database-list">
 {% for entry in entries %}

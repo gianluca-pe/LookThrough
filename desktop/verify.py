@@ -277,6 +277,7 @@ def exercise(delegate, evidence):
             wait("document.querySelector('.error-summary') && document.activeElement.id === 'to1'")
             capture("simulation-narrow")
             navigate(first + "/activity/new?type=buy", "input#instrument_id")
+            assert js("!document.querySelector('.topbar a[href*=\"/activity/new\"]')")
             js("document.querySelector('#instrument_id').focus()")
             for char, code in zip("govb", [5, 31, 9, 11]):
                 key(char, code)
@@ -306,7 +307,25 @@ def exercise(delegate, evidence):
             csv = download('a[href*="holdings.csv"]', "holdings.csv")
             assert "Government bonds" in csv.read_text()
             record("csv")
+            navigate(first + "/values", "#values-notes")
+            assert js("!document.querySelector('#values-notes').open && !!document.querySelector('.page-head #effective_date')")
+            assert js("""[...document.querySelectorAll('input[type=hidden][name=effective_date]')].every(
+                field => field.value === document.querySelector('#applied-update-date').dateTime)""")
+            capture("values")
+            navigate(first + "/activity", "#activity-filters")
+            assert js("!document.querySelector('#activity-filters').open")
+            assert js("!document.querySelector('.topbar a[href*=\"/activity/new\"]')")
+            assert js("document.querySelectorAll('.page-toolbar .btn-primary').length === 1")
+            capture("activity")
+            js("document.querySelector('#activity-filters summary').focus()")
+            key("\r", 36)
+            wait("document.querySelector('#activity-filters[open]')")
+            navigate(first + "/activity?date_from=2026-08-01&date_to=2026-07-01", "#activity-filters .error-summary")
+            assert js("document.querySelector('#activity-filters').open")
+            record("activity_filter_recovery")
             navigate(first + "/settings", "#backup_file")
+            assert js("!document.querySelector('#settings-notes').open")
+            capture("settings")
             backup = download('a[href$="/backup/export"]', "sample.json")
             assert json.loads(backup.read_bytes())["version"] == 12
             record("json")
@@ -338,6 +357,10 @@ def exercise(delegate, evidence):
             record("cancel_restore_and_round_trip")
             native(lambda: view.window().setContentSize_((1100, 750)))
             navigate(first + "/retirement", "a[target=_blank]")
+            assert js("document.querySelector('#answer-heading').getBoundingClientRect().top < innerHeight")
+            assert js("!document.querySelector('.retirement-assumptions details').open")
+            assert js("document.querySelector('[data-chart=affordability]').offsetHeight >= 300")
+            capture("planner")
             js("document.querySelector('a[target=_blank]').click()")
             for _ in range(50):
                 if native(lambda: len(delegate.windows)) == 2:
@@ -373,6 +396,9 @@ def exercise(delegate, evidence):
             native(lambda: view.window().close())
             view = delegate.main
             record("report")
+            js("document.querySelector('.retirement-assumptions summary').focus()")
+            key("\r", 36)
+            wait("document.querySelector('.retirement-assumptions details[open]')")
             # Reproduce the benchmark's goal and calculated Flexible capacity.
             js("document.querySelector('#terminal_legacy_target_amount').value='100';document.querySelector('#project').click()")
             wait("document.querySelector('#terminal_legacy_target_amount')?.value === '100' && document.querySelector('.retirement-facts').innerText.includes('100.00')")
@@ -382,6 +408,7 @@ def exercise(delegate, evidence):
             record("benchmark_flexible", capacity)
             js("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').click()")
             wait("document.querySelector('#mc-form')")
+            capture("mc-setup")
             assert js("document.querySelector('#resilience').value === 'core'")
             assert js("[...document.querySelector('#resilience').options].slice(0,3).map(o=>o.text).join('|')") == "Adaptive lifestyle|Core only|Full fixed lifestyle"
             js("""const mode=document.querySelector('#resilience');mode.value='core_only';
@@ -411,6 +438,13 @@ def exercise(delegate, evidence):
             capture("resilience")
             js("document.querySelector('#mc-save').click()")
             wait("document.querySelector('#save-analysis')")
+            assert js("!document.querySelector('#save-analysis [autofocus]')")
+            capture("save-analysis")
+            js("document.querySelector('#notes').value='x'.repeat(2001);document.querySelector('#save-analysis button').click()")
+            wait("document.querySelector('#notes-error') && document.activeElement.id === 'notes'")
+            assert js("document.querySelector('.error-summary a').hash === '#notes'")
+            js("document.querySelector('#notes').value=''")
+            record("analysis_notes_recovery")
             js("document.querySelector('#name').value='Synthetic';document.querySelector('#save-analysis button').click()")
             wait("document.querySelector('[data-view=paths]')")
             js("document.querySelector('[data-view=paths]').click()")

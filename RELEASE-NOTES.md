@@ -14,6 +14,15 @@ accepts formats 1–12. The chooser reviews older databases before upgrade.
 The Mac build is ad hoc signed for local use. Distribution signing,
 notarization and clean-machine installation remain unverified.
 
+### Build 16 · Retirement and weekly updates
+
+Retirement shows calculated capacity and the chosen lifestyle ahead of
+editable assumptions. Monte Carlo groups the experiment inputs and saved
+results more compactly. Update values shows the date each section will save.
+Activity filters open when active or invalid. Settings, rebalancing and
+other portfolio screens put secondary explanations in expandable notes.
+Calculations, stored records and backup formats are unchanged.
+
 ### Build 15 · Holdings, Accounts and Instruments
 
 Holdings puts Update values first for existing portfolios and keeps the

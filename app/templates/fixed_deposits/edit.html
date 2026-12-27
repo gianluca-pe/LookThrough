@@ -3,9 +3,12 @@
 {% block title %}Fixed deposit terms — {{ registration.instrument_name }}{% endblock %}
 {% block heading %}Fixed deposit terms{% endblock %}
 {% block content %}
-<p class="meta">{{ registration.instrument_name }} · {{ registration.institution_name }} · {{ registration.account_name }}</p>
-<p>Record the deposit's dates and intended next step. This does not change its
-   principal, statement value, cash, or activity history.</p>
+<div class="surface-page">
+<div class="item-meta-lead">
+  <span>{{ registration.instrument_name }}</span>
+  <span>{{ registration.institution_name }}</span>
+  <span>{{ registration.account_name }}</span>
+</div>
 
 {% if maturity.maturity_status == "missing_terms" %}
 <p>{{ badge("missing", "Terms missing") }} Until maturity is known, this position is
@@ -33,31 +36,32 @@
   {{ form.hidden_tag() }}
   {{ wt_field(form.currency_code, required=true, currency_suggest=true,
               autofocus=(first_err == "currency_code"),
-              hint="Must match this deposit's valuation currency, " ~ registration.currency_code ~ ".") }}
+              hint="Valuation currency: " ~ registration.currency_code ~ ".") }}
   {{ wt_field(form.start_date, required=true,
               autofocus=(first_err == "start_date"),
-              hint="Must match the position's opening date" ~ (", " ~ registration.opening_date|display_date if registration.opening_date else "") ~ "; saving terms does not rewrite history.") }}
+              hint=("Opening date: " ~ registration.opening_date|display_date ~ ".") if registration.opening_date else none) }}
   {{ wt_field(form.maturity_date, required=true,
               autofocus=(first_err == "maturity_date"),
-              hint="After the start date; drives term-liquidity status and maturity attention.") }}
+              hint="After the start date; drives term-liquidity status.") }}
   {{ wt_field(form.annual_rate_percent,
-              autofocus=(first_err == "annual_rate_percent"),
-              hint="Optional. Missing is valid and does not invent interest or a zero rate.") }}
+              autofocus=(first_err == "annual_rate_percent")) }}
   {{ wt_field(form.expected_maturity_proceeds_amount,
-              autofocus=(first_err == "expected_maturity_proceeds_amount"),
-              hint="Optional amount quoted by the bank. Reference only — never used as current value, accrued interest, or an automatic cash posting.") }}
+              autofocus=(first_err == "expected_maturity_proceeds_amount")) }}
   {{ wt_field(form.maturity_action, required=true,
-              autofocus=(first_err == "maturity_action"),
-              hint="Planning intent only; no maturity transaction is posted automatically.") }}
-  {{ wt_field(form.notes, autofocus=(first_err == "notes"),
-              hint="Optional confirmation reference or reminder.") }}
+              autofocus=(first_err == "maturity_action")) }}
+  {{ wt_field(form.notes, autofocus=(first_err == "notes")) }}
   <div class="form-actions">
     {{ form.save_terms(class_="btn btn-primary") }}
+    {% if maturity.maturity_status in ["due", "overdue"] %}
+    <a class="btn" href="{{ url_for('fixed_deposits.disposition', registration_id=registration.id, as_of=return_as_of.isoformat()) if return_as_of else url_for('fixed_deposits.disposition', registration_id=registration.id) }}">Record maturity disposition</a>
+    {% endif %}
     <a class="btn btn-plain" href="{{ url_for('positions.holdings', as_of=return_as_of.isoformat()) if return_as_of else url_for('positions.holdings') }}">Cancel</a>
   </div>
 </form>
-{% if maturity.maturity_status in ["due", "overdue"] %}
-<p class="form-actions"><a class="btn btn-primary" href="{{ url_for('fixed_deposits.disposition', registration_id=registration.id, as_of=return_as_of.isoformat()) if return_as_of else url_for('fixed_deposits.disposition', registration_id=registration.id) }}">Record maturity disposition</a></p>
-{% endif %}
+<details class="page-notes">
+  <summary>Terms notes</summary>
+  <p>Recording terms sets maturity attention and term-liquidity status. This does not change its principal, statement value, cash, or activity history. Expected proceeds and maturity action are planning references; no transaction is posted automatically.</p>
+</details>
+</div>
 {{ currency_datalist() }}
 {% endblock %}

@@ -130,6 +130,10 @@ def test_history_table_columns_effects_and_view_actions(
     # Explicit View actions carry screen-reader context per row.
     views = re.findall(r">View<span class=\"sr-only\">[^<]+</span></a>", body)
     assert len(views) == 2
+    assert "+ Add activity" not in body
+    assert 'href="/activity/new?return_to=activity_history">Add activity</a>' in body
+    new_body = client.get("/activity/new").get_data(as_text=True)
+    assert "+ Add activity" not in new_body
     assert_no_inline_script(body)
 
 

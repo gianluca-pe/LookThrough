@@ -302,6 +302,12 @@ the test checks table access without a chart placeholder and submits a blank
 classification date by keyboard. The error must link to the date field and
 focus must return there. See `plain_classification_recovery` in checks.json.
 
+For the weekly update and planner layout checks, review `values.png`,
+`activity.png`, `settings.png`, `planner.png`, `mc-setup.png` and
+`save-analysis.png` in the same evidence folder. The packaged run checks
+the applied date, invalid activity filters, planner result position and
+chart height, then opens the assumptions editor by keyboard.
+
 For reserve checks, run `.venv/bin/python tests/funding_demo.py --state surplus --port 5191`
 and `node tests/funding_browser.cjs 5191 surplus` in separate terminals.
 Repeat with growth, partial or timing in both commands. The browser script

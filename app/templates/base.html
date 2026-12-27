@@ -50,19 +50,19 @@
     </nav>
   </details>
   <span class="spacer"></span>
-  {% set quiet_activity = request.endpoint in (
-    "overview.show",
-    "positions.holdings",
-    "accounts.index",
-    "accounts.detail",
-    "instruments.index",
-    "instruments.edit_classification",
+  {% if request.endpoint not in (
+    "activity.history",
+    "activity.new",
+    "activity.post",
+    "activity.preview",
+    "activity.create_instrument",
+    "activity.replacement",
   ) %}
-  {% set activity_style = "btn" if quiet_activity else "btn btn-primary" %}
   {% if add_activity_endpoint %}
-  <a class="{{ activity_style }}" href="{{ url_for(add_activity_endpoint) }}">+ Add activity</a>
+  <a class="btn" href="{{ url_for(add_activity_endpoint) }}">+ Add activity</a>
   {% else %}
-  <span class="{{ activity_style }}" aria-disabled="true" title="Available once activity recording exists">+ Add activity</span>
+  <span class="btn" aria-disabled="true" title="Available once activity recording exists">+ Add activity</span>
+  {% endif %}
   {% endif %}
 </header>
 

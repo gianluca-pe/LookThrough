@@ -2,6 +2,21 @@
 {% from "_macros.html" import currency_datalist, first_error %}
 {% block title %}{{ "Set up values" if values_pathway == "setup" else "Update values" }}{% endblock %}
 {% block heading %}{{ "Add current values" if values_pathway == "setup" else "Update values" }}{% endblock %}
+{% block as_of %}
+{% if values_pathway == "maintenance" %}
+<div class="page-controls">
+  <form class="asof-form" method="get" action="{{ url_for('positions.show_values') }}" novalidate>
+    <label for="effective_date">Update date</label>
+    <input id="effective_date" name="as_of" type="date" required
+           value="{{ routine.as_of_date.isoformat() }}"
+           {% if routine_date_error %}aria-invalid="true" aria-describedby="routine-date-error" autofocus{% endif %}>
+    <button class="btn" type="submit">Apply</button>
+    {% if routine_date_error %}<div class="field-error" id="routine-date-error">{{ routine_date_error }}</div>{% endif %}
+  </form>
+</div>
+<span class="as-of print-as-of">Update date {{ routine.as_of_date|display_date }}</span>
+{% endif %}
+{% endblock %}
 {% block content %}
 {# One page, two pathways: the setup checklist and the
    routine /values session compose the same individual forms; the
@@ -17,9 +32,7 @@
 
   <div class="values-workspace{% if values_pathway == "setup" %} setup-content{% else %} values-maintenance{% endif %}">
     {% if values_pathway == "setup" %}
-    <p class="values-intro">Enter what you know from statements and
-       quotes, each with its date. Anything missing or old shows up on Holdings as a warning —
-       never as an invented number.</p>
+    <p class="values-intro">Enter dated prices, statement values, and FX rates. Missing or stale sources remain visible on Holdings.</p>
     {% endif %}
 
     {% if values_pathway == "maintenance" %}
@@ -27,19 +40,18 @@
 
     <details class="card"{% if individual_updates_open %} open{% endif %}>
       <summary><strong>Individual updates</strong></summary>
-      <p class="meta">Use these forms for an exceptional source or a targeted action from Overview or Holdings.</p>
       {% include "values/_individual_forms.html" %}
     </details>
     {% else %}
     {% include "values/_individual_forms.html" %}
     {% endif %}
 
-    <p class="muted small">Once prices and FX are in, <a href="{{ url_for('positions.holdings') }}">Holdings</a>
-       shows native and reporting values with their dates.</p>
-
-    {% if values_pathway == "maintenance" %}
-    <p class="values-guided-link">Want the guided checklist? <a href="{{ url_for('overview.review') }}">Review initial setup</a>.</p>
-    {% endif %}
+    <nav class="analysis-links" aria-label="Related views">
+      <a href="{{ url_for('positions.holdings') }}">Holdings →</a>
+      {% if values_pathway == "maintenance" %}
+      <a href="{{ url_for('overview.review') }}">Review initial setup →</a>
+      {% endif %}
+    </nav>
 
   </div>
 </div>

@@ -4,7 +4,10 @@
 {% block title %}Funding &amp; buckets{% endblock %}
 {% block heading %}Funding &amp; buckets{% endblock %}
 {% block as_of %}
-<span class="as-of">Values as of {{ summary.as_of_date|display_date }} · reporting in {{ summary.reporting_currency }}</span>
+<div class="page-controls">
+  {% include '_reporting_controls.html' %}
+</div>
+<span class="as-of print-as-of">Values as of {{ summary.as_of_date|display_date }} · reporting in {{ summary.reporting_currency }}</span>
 {% endblock %}
 {% block scripts %}
 {# Vendored Chart.js (no CDN or chart network requests) plus the chart
@@ -14,13 +17,13 @@
 <script src="{{ static_url('js/charts.js') }}" defer></script>
 {% endblock %}
 {% block content %}
-
-<nav class="analysis-links" aria-label="Retirement">
+<div class="surface-page">
+<nav class="subnav" aria-label="Retirement">
   <a id="planner-link" href="{{ url_for('retirement.index', as_of=summary.as_of_date.isoformat(), ccy=summary.reporting_currency) }}">Planner</a>
   <strong aria-current="page">Funding &amp; buckets</strong>
   <a href="{{ url_for('monte_carlo.library') }}">Saved analyses</a>
 </nav>
-{% include '_reporting_controls.html' %}
+
 <section class="card" aria-labelledby="funding-heading">
   <h2 id="funding-heading">Ten-year funding · today's money</h2>
   {% if funding_chart %}{{ funding_visual(funding, funding_chart) }}{% endif %}
@@ -77,9 +80,8 @@
     </dl>
   </div>
   {{ funding_table(funding) }}
-  <p class="meta">Changing the annual spending amount changes the required reserves; changing bucket assignments changes where coverage comes from. A surplus is capital above this spending requirement.</p>
   {% if funding.cash_deficit_amount %}
-  <p class="meta">Sourced cash is negative by {{ money({"amount": funding.cash_deficit_amount, "currency": funding.reporting_currency}) }} — that deficit is added to the Now requirement.</p>
+  <p class="meta">Sourced cash is negative by {{ money({"amount": funding.cash_deficit_amount, "currency": funding.reporting_currency}) }} — added to the Now requirement.</p>
   {% endif %}
   {% if funding.unknown_role_dependency_total_amount %}
   <p class="meta">{{ money({"amount": funding.unknown_role_dependency_total_amount, "currency": funding.reporting_currency}) }} of the funded amounts relies on holdings with no role set.</p>
@@ -94,7 +96,6 @@
     <dt>Now / Bridge deposits maturing after year 10</dt><dd>{{ money({"amount": assessment.late_earlier_reserve_amount, "currency": funding.reporting_currency}) }} — excluded from eligible reserves</dd>
     {% endif %}
   </dl>
-  <p class="meta">Current capital not needed for these spending reserves. These figures are in the same purchasing power as the budget above; they are not projected year-ten balances. A later surplus cannot fill an earlier period's gap.</p>
   {{ funding_disclosure(funding) }}
   <details class="meta">
     <summary>Spending, access and bucket assumptions</summary>
@@ -119,7 +120,7 @@
 <section class="card" aria-labelledby="bucket-allocation-heading">
   <h2 id="bucket-allocation-heading">FIRE buckets</h2>
   {% if summary.bucket_classified_denominator_amount or summary.bucket_unassigned_cash_amount %}
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="bucket-allocation-heading">
     <table class="data">
       <thead>
         <tr><th scope="col">Bucket</th><th scope="col" class="num">Included</th><th scope="col" class="num">% of bucketed</th><th scope="col" class="num">Accessible now</th></tr>
@@ -160,17 +161,9 @@
       </tfoot>
     </table>
   </div>
-  {% if summary.bucket_classified_denominator_amount %}
-  <p class="meta">Percentages of the bucket-assigned included value
-    {{ money({"amount": summary.bucket_classified_denominator_amount, "currency": summary.reporting_currency}) }}.
-    Rows and percentages are individually rounded; the Total row matches the included value on Overview.</p>
-  {% endif %}
   {% if summary.bucket_unassigned_cash_amount %}
-  <p class="meta">Cash has no manually assigned horizon; the funding view applies accessible cash across periods.</p>
+  <p class="meta">Cash has no manually assigned horizon; accessible cash is applied across periods in ten-year funding.</p>
   {% endif %}
-  {% endif %}
-  {% if summary.bucket_classified_denominator_amount %}
-  <p class="meta">A bucket is a funding horizon, not a spending allowance: more value in Bridge does not mean more spending during Bridge. Projects stays in net worth and in the allocation on Overview, but is excluded from ten-year funding.</p>
   {% endif %}
   {% if summary.bucket_unclassified_investment_amount %}
   <p class="meta"><strong>No bucket set:</strong>
@@ -180,5 +173,16 @@
 </section>
 {% endif %}
 
-<a id="overview-link" href="{{ url_for('overview.show', as_of=summary.as_of_date.isoformat(), ccy=summary.reporting_currency) }}">← Back to Overview</a>
+<details id="funding-notes" class="page-notes">
+  <summary>Calculation notes</summary>
+  <p>The selected date and reporting currency apply to this view only. Unallocated capital is current capital above the ten-year Core reserve in today's purchasing power, not a projected year-ten balance. A later surplus cannot fill an earlier period's gap.</p>
+  {% if summary.bucket_classified_denominator_amount %}
+  <p>Bucket percentages use the bucket-assigned included value of {{ money({"amount": summary.bucket_classified_denominator_amount, "currency": summary.reporting_currency}) }}; each row is rounded independently and Total matches Overview. Buckets describe funding horizons, not spending allowances. Projects stay in net worth and asset allocation, but are excluded from ten-year funding.</p>
+  {% endif %}
+</details>
+
+<nav class="analysis-links" aria-label="Related views">
+  <a id="overview-link" href="{{ url_for('overview.show', as_of=summary.as_of_date.isoformat(), ccy=summary.reporting_currency) }}">← Overview</a>
+</nav>
+</div>
 {% endblock %}

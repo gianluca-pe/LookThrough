@@ -13,7 +13,7 @@
 <p class="notice">The model, market draws or policy version changed. These outcomes may not be directly comparable.</p>
 {% endif %}
 <p>Changed rows are highlighted. Each amount uses its own portfolio date’s purchasing power. Differences can reflect inputs, timing and market exposure.</p>
-<div class="table-wrap"><table class="data mc-compare">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Snapshot comparison"><table class="data mc-compare">
 <thead><tr><th scope="col">Portfolio and assumptions</th>{% for row in compared %}<th scope="col" class="num"><a href="{{ url_for('monte_carlo.saved',key=row.id) }}">Slot {{ row.slot }} · {{ row.name }}</a></th>{% endfor %}</tr></thead>
 <tbody>
 {{ pair('Portfolio date',a.as_of_date,b.as_of_date,'date') }}

@@ -187,7 +187,24 @@ reserve calculations as the live pages. Incomplete funding data withholds
 the reserve comparison. Simulations expire with the page and do not change
 the ledger, saved snapshots, retirement assumptions or Monte Carlo inputs.
 
+## Page layout and weekly updates
+
+Financial amounts use the system font with tabular figures. Identifiers,
+references and paths use monospace. Tables have sentence-case headings.
+The top bar keeps Add activity available as a secondary action. Notes and
+definitions expand on demand.
+
+Activity history starts with filters collapsed. Active filters or invalid
+entries open the panel. On Update values, apply the date in the header
+before entering changes. The date shown above the sections is the date
+each section will save. Sections save independently and leave blank rows
+unchanged.
+
 ## Deterministic retirement
+
+When a projection is available, calculated capacity and the planned
+lifestyle precede the assumptions editor. The editor opens for initial
+entry and validation errors. The planner uses spending buckets.
 
 Retirement is the current planner and the place to set planning inflation.
 Settings does not display the older standalone inflation assumption. The former
