@@ -101,6 +101,7 @@
     <a href="{{ url_for('planning.targets') }}">Edit target ranges</a>
   </div>
   {% if summary.role_classified_denominator_amount %}
+  <p class="meta">Allocation covers your classified portfolio, including Projects. Retirement projections exclude Projects.</p>
   {% if allocation_chart %}
   <div class="chart-box" data-chart="allocation"
        data-labels="{{ allocation_chart.labels|tojson|forceescape }}"

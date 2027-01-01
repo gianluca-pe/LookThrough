@@ -36,7 +36,7 @@ user's database as part of test setup or a routine schema check.
 
 ## Run the browser version from source
 
-The [Mac beta](#mac-beta) bundles its runtime. For browser development or
+The [Mac app](#mac-app) bundles its runtime. For browser development or
 comparison, use Python 3.12+ (verified here with 3.14.11 on macOS).
 From this folder:
 
@@ -79,7 +79,7 @@ original as a fallback. The two locations are independent.
 
 ## Install and verify
 
-Use either the browser environment above or the [Mac environment](#mac-beta).
+Use either the browser environment above or the [Mac environment](#mac-app).
 Stop the browser server before the packaged comparison.
 
 ```sh
@@ -140,6 +140,10 @@ node tests/databases_browser.cjs
 node tests/monte_carlo_browser.cjs
 ```
 
+The funded demo includes a USD 70,000 Projects reserve. The browser check
+verifies 65.0% equity on Overview and 67.24% in the retirement portfolio,
+then checks the saved allocation targets. See `/tmp/lt-mc-setup-narrow.png`
+and `/tmp/lt-mc-assumptions.png`.
 The Monte Carlo browser check selects legacy protection by keyboard, exercises
 the full streamed run, checks the annual policy counts against the path count,
 compares the results and report, then selects Core only with a nonzero allowance
@@ -203,7 +207,7 @@ check. Substitute the path printed at startup for each placeholder.
 | `fx_demo.py` | `fx_browser.cjs` |
 | `ledger_safety_demo.py` | `ledger_safety_browser.cjs <LEDGER_REVIEW_DATABASE>` |
 
-The [Mac acceptance check](#mac-beta) also exercises Waitress and compares
+The [Mac acceptance check](#mac-app) also exercises Waitress and compares
 the bundle with a disposable browser launch using `run.sh`.
 
 The Flexible-target workflow has a self-contained synthetic browser check:
@@ -249,12 +253,11 @@ Numerical/data-integrity protections must remain meaningful through that change.
 ## Local release procedure
 
 Edit `app/version.py` only for the application identity. Set `RELEASE` for
-a new public release and increment `BUILD` for each new Mac build, even
-during the same beta. Rebuilding an unchanged build keeps its number.
-The beta label stays in the app. PyInstaller uses the numeric part before
-the hyphen for `CFBundleShortVersionString` and the decimal build number for
-`CFBundleVersion`. After beta, DateVer can use a dotted numeric date in
-`RELEASE`. Keep counting builds separately so two updates on the same day
+a new release using DateVer (`YYYY.MM.DD`, with `-rc.1`, `-rc.2`, etc. for
+release candidates). Increment `BUILD` for each new Mac build. Rebuilding an
+unchanged build keeps its number. The app displays the full release.
+PyInstaller uses the numeric date for `CFBundleShortVersionString` and the
+decimal build number for `CFBundleVersion`. Two updates on the same day
 can each trigger a pre-update backup. Leave schema, archive, model and
 draw identifiers independent.
 
@@ -265,11 +268,11 @@ rewriting an existing tag. Public upload and any external network behavior requi
 explicit authorization. Never package .git history, .venv, instance/, backups or
 exports into a source-only distribution by copying the entire working folder.
 
-## Mac beta
+## Mac app
 
 Local build for Apple silicon. Build from the worktree root on macOS
 with Python 3.14 and the standard Mac developer tools. Use a fresh environment
-for the beta. Only build dependencies need a network connection.
+for the release. Only build dependencies need a network connection.
 
 ```sh
 python3.14 -m venv .venv

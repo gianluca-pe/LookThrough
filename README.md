@@ -30,7 +30,7 @@ or [app/version.py](app/version.py) for the release and build number.
 ## Start on Mac
 
 Open **LookThrough.app** in Applications (Apple silicon; Python is bundled).
-To build or run from source, see [DEVELOPMENT.md](DEVELOPMENT.md#mac-beta).
+To build or run from source, see [DEVELOPMENT.md](DEVELOPMENT.md#mac-app).
 
 - **New portfolio:** Choose **Create a new database** and complete setup.
 - **Import existing data:** Use **File → Import Database…** (⌘I) to copy a

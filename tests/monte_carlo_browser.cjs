@@ -27,11 +27,24 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  await call('Emulation.setDeviceMetricsOverride',{width:1400,height:1050,deviceScaleFactor:1,mobile:false});
  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
  const base='http://127.0.0.1:5190';
+ await navigate(base+'/overview');
+ await waitFor("!!document.querySelector('#role-allocation-heading')");
+ const overview = await evaluate("document.getElementById('role-allocation-heading').closest('section').innerText");
+ assert.match(overview,/including Projects/);
+ assert.match(overview,/Equity.*65\.0%/);
  await navigate(base+'/retirement');
  await evaluate("document.getElementById('terminal_legacy_target_amount').value='100000';document.getElementById('annual_savings_amount').value='0';document.getElementById('project').focus()");
  await key('Enter');await waitFor("!!document.querySelector('a[data-reviewed-action][href*=monte-carlo]')");
  const entry=await evaluate("document.querySelector('a[data-reviewed-action][href*=monte-carlo]').href");
  await navigate(entry);await waitFor("!!document.getElementById('mc-form')");
+ const allocationNote = await evaluate("document.getElementById('mc-allocation-basis').innerText");
+ assert.match(allocationNote,/USD 2,030,000\.00/);
+ assert.match(allocationNote,/Projects.*USD 70,000\.00/);
+ assert.match(await evaluate("document.querySelector('.mc-allocation tbody').innerText"),/Equity.*67\.24%/);
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:1000,deviceScaleFactor:1,mobile:false});
+ assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+ await screenshot('/tmp/lt-mc-setup-narrow.png');
+ await call('Emulation.setDeviceMetricsOverride',{width:1400,height:1050,deviceScaleFactor:1,mobile:false});
  assert.equal(await evaluate("document.getElementById('resilience').value"),'core');
  await evaluate("document.getElementById('resilience').focus()");
  for(const letter of 'adaptive lifestyle +') {
@@ -95,7 +108,12 @@ const delay = ms => new Promise(r=>setTimeout(r,ms));
  for(const name of ['lifestyle','capital','risk','paths','assumptions']){
   await navigate(savedUrl+'?view='+name+'&strategy=1&mix=1&path=3');
   await waitFor("!!document.querySelector('[data-view="+name+"][aria-current]')");
-  if(name!=='assumptions'){
+  if(name==='assumptions'){
+   const targets = await evaluate("document.querySelector('[aria-label=\"Retirement allocation targets\"]').closest('section').innerText");
+   assert.match(targets,/Current retirement mix.*Alternative retirement mix/);
+   assert.match(targets,/annual rebalancing targets/);
+   assert.match(targets,/Equity.*67\.241379%/);
+  }else{
    assert.equal(await evaluate("!!document.querySelector('.mc-figure canvas') && [...document.querySelectorAll('.mc-figure canvas')].every(c=>Chart.getChart(c)?.options.animation===false)"),true);
    assert.equal(await evaluate("[...document.querySelectorAll('.mc-figure')].every(s=>[...s.querySelectorAll('tbody tr')].every((r,i)=>[...r.querySelectorAll('td')].every((td,j)=>Number(td.dataset.value)===Chart.getChart(s.querySelector('canvas')).data.datasets[j].data[i])))"),true);
   }

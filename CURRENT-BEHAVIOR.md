@@ -98,6 +98,10 @@ contribute to net worth/allocation but are excluded from retirement funding. Leg
 stored role/bucket mappings are implemented in the classification service; changing
 labels must not reinterpret those records accidentally.
 
+Overview calculates each role’s share of classified included holdings plus
+included cash. This includes classified Projects holdings. Its allocation
+card explains why retirement percentages can differ.
+
 Allocation targets are user-entered. Edit target ranges is available in Overview’s
 Asset allocation card and Settings’ Portfolio settings section; both links retain
 the selected database. Target comparisons and chart bands are withheld when
@@ -284,6 +288,13 @@ and annual rebalancing replace bucket ordering in this experiment. Projects and 
 access/maturity limits remain; source preparation still expects bucket classification.
 Bucket-free portfolio planning is not an implemented mode.
 
+The setup table shows the retirement assets used for both recorded and
+model percentages and the value excluded for Projects. Restricted assets
+count in the mix. Negative cash is a separate opening obligation and reduces
+starting capital. The model treats fixed deposits as Liquidity while the
+recorded column keeps their assigned roles. Assumptions shows the current
+and alternative retirement mixes used as annual rebalancing targets.
+
 The alternative allocation shows an exact total with the remaining or excess
 percentage, and a distinct complete state at exactly 100%. With JavaScript,
 debounced localhost-only requests validate just the four entered percentages using
@@ -468,7 +479,7 @@ upload backup ZIPs if you select a synced folder.
 See [browser setup](DEVELOPMENT.md#run-the-browser-version-from-source) for
 the optional source launcher and its separate data directory.
 
-## Mac beta
+## Mac app
 
 The database chooser and Mac window title show the release and build from
 `app/version.py`. The Mac bundle uses the numeric portion of the release

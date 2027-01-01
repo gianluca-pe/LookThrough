@@ -1,6 +1,25 @@
-# LookThrough 1.0.0-beta.2
+# LookThrough 2027.01.01-rc.1
 
-## Current Mac beta
+## Mac release candidate · Build 17 · 1 January 2027
+
+Overview now explains that classified holdings in Projects count toward
+asset allocation. Monte Carlo shows the retirement portfolio value and
+the amount excluded for Projects above the allocation table. Assumptions
+identifies the current and alternative retirement mixes as annual rebalancing
+targets. The calculations, saved analyses and database format are unchanged.
+
+This is the first DateVer release candidate. The separate Mac build number
+continues from Build 16 to preserve automatic pre-update backups.
+
+With disposable data, 898 regression tests and 17 compatibility probes
+passed. Browser checks covered the Projects exclusion, 1,000 paired paths,
+saved targets, keyboard navigation, narrow layouts and recovery without
+JavaScript. The Apple silicon app passed the Build 16 replacement test,
+browser comparison, backup, recovery, printing and signature checks.
+Native file panels used test responses. The local build is ad hoc signed.
+Distribution signing, notarization and clean-machine installation remain unverified.
+
+## Previous Mac beta · 1.0.0-beta.2
 
 See [the build number](app/version.py) and [Mac setup and recovery](README.md#start-on-mac).
 Changes since the September source release include the self-contained Mac app,

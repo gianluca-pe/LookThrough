@@ -43,6 +43,9 @@ def seed_demo(state):
     _cash(account, "5000" if state == "shortfall" else "80000")
     _position(portfolio, account, name="Mixed retirement fund", amount="5000" if state == "shortfall" else "1950000",
               bucket="growth", roles={"equity": "0.7", "income": "0.3"})
+    if state == "funded":
+        _position(portfolio, account, name="Renovation reserve", amount="70000",
+                  bucket="projects", roles={"liquidity": "1"})
     _assumptions(portfolio)
     if state != "legacy":
         save_plan(portfolio.id, plan_data(core_amount=Decimal("42000"), flexible_amount=Decimal("18000"),

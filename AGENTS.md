@@ -1,7 +1,7 @@
 # Working on LookThrough
 
 LookThrough is a local, single-user portfolio monitor and retirement planner.
-The current release is v1.0.0-beta.2.
+The current release candidate is v2027.01.01-rc.1.
 
 ## Authority and scope
 

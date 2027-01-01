@@ -10,6 +10,12 @@
 <p class="meta">Deterministic capacity reference: {% if allowance is not none %}USD {{ allowance|money_amount }}/year{% else %}unavailable{% endif %} ({{ experiment.basis.as_of_date|display_date }} money).</p>
 <details class="disclosure"><summary>When does Flexible change?</summary>
 {% include 'retirement/_resilience_rule.html' %}</details>
+<p class="meta" id="mc-allocation-basis">
+  <strong>Retirement portfolio · USD {{ experiment.starting_assets|money_amount }}</strong><br>
+  Both Recorded and Current model use this total, which excludes Projects (USD {{ basis.projects_included_amount|money_amount }}{% if basis.projects_missing_count %} known value, {{ basis.projects_missing_count }} missing{% endif %}).
+  The model treats fixed deposits as Liquidity.
+  {% if basis.opening_negative_cash_amount %}Negative cash reduces starting capital separately.{% endif %}
+</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Allocation percentages"><table class="data mc-allocation"><caption>Alternative allocation must total 100%</caption><thead><tr><th scope="col">Role</th><th scope="col" class="num">Recorded</th><th scope="col" class="num">Current model</th><th scope="col">Alternative</th></tr></thead><tbody>
 {% for role in roles %}<tr><th scope="row">{{ role|capitalize }}</th><td class="num">{{ experiment.recorded_percentages[role]|money_amount(2) }}%</td><td class="num">{{ experiment.current_percentages[role]|money_amount(2) }}%</td><td>{{ wt_field(form[role ~ '_percent'], required=true, autofocus=(first == role ~ '_percent')) }}</td></tr>{% endfor %}
 </tbody></table></div>
