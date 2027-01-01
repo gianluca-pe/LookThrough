@@ -76,6 +76,7 @@
 {% else %}
 <h2 id="answer-heading">{% if capacity.status == 'funded' %}Retiring at {{ p.withdrawal_start_age_years }}, {{ 'you could draw from your portfolio and planned income' if capacity.includes_planned_income else 'you could withdraw' }}{% elif capacity.status == 'core_only' %}Core fits with no room for Flexible spending{% else %}No room for Flexible spending{% endif %}</h2>
 {% if capacity.status == 'funded' %}<p class="retirement-big">{{ p.currency_code }} {{ capacity.total_monthly|money_amount(currency=p.currency_code) }} <span>/ month · calculated maximum</span></p>{% endif %}
+<p class="meta">The planner assumes the same return rates each year and draws from available funds in bucket order (Cash → Now → Bridge → Growth).</p>
 <div class="retirement-allowance">
   <div><span>Core / month</span><strong>{{ p.currency_code }} {{ capacity.core_monthly|money_amount(currency=p.currency_code) }}</strong></div>
   <div><span>Calculated Flexible capacity / month</span><strong>{{ p.currency_code }} {{ capacity.flexible_monthly|money_amount(currency=p.currency_code) }}</strong><small id="capacity-flexible">{{ p.currency_code }} {{ capacity.flexible_amount|money_amount(currency=p.currency_code) }}/year</small></div>
@@ -173,10 +174,10 @@
 {% if result.flexible_amount is not none and result.status != 'missing' and not target_form.errors and not form.errors %}
 <section class="card" aria-labelledby="mc-entry-heading">
   <div class="card-head">
-    <h2 id="mc-entry-heading">Test changing investment returns</h2>
+    <h2 id="mc-entry-heading">Test your lifestyle across changing markets</h2>
     <a class="btn" data-reviewed-action href="{{ url_for('monte_carlo.index', review=review_token) }}">Test with Monte Carlo</a>
   </div>
-  <p class="meta">Compare your current mix with an alternative across 1,000 simulated market paths using the reviewed Flexible {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year.</p>
+  <p class="meta">Compare your current mix with an alternative across 1,000 simulated market paths, starting with your reviewed Flexible budget of {{ p.currency_code }} {{ result.flexible_amount|money_amount(currency=p.currency_code) }}/year. Monte Carlo uses proportional withdrawals and annual rebalancing instead of bucket order.</p>
 </section>
 {% endif %}
 

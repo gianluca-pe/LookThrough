@@ -204,7 +204,11 @@ unchanged.
 
 When a projection is available, calculated capacity and the planned
 lifestyle precede the assumptions editor. The editor opens for initial
-entry and validation errors. The planner uses spending buckets.
+entry and validation errors. The capacity result states that the planner assumes
+constant annual return rates and draws from available funds in Cash → Now →
+Bridge → Growth order. The Monte Carlo card shows the reviewed Flexible budget
+and explains that the simulation uses proportional withdrawals and annual
+rebalancing instead of bucket order. Both explanations appear with notes closed.
 
 Retirement is the current planner and the place to set planning inflation.
 Settings does not display the older standalone inflation assumption. The former
